@@ -39,6 +39,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import com.movie.app.best.data.model.PlaybackOption
 import com.movie.app.best.data.settings.LocalPlaybackSettings
+import com.movie.app.best.ui.screens.player.extensions.getName
 import com.movie.app.best.ui.screens.player.extensions.noRippleClickable
 import com.movie.app.best.ui.screens.player.state.rememberPlaybackParametersState
 import com.movie.app.best.ui.screens.player.state.rememberTracksState
