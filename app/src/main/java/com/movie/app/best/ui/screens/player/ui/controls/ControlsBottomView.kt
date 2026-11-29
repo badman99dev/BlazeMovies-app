@@ -32,6 +32,8 @@ import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Headset
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.PictureInPicture
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.outlined.Settings
 import com.movie.app.best.ui.screens.player.icons.MobileRotate
 import com.movie.app.best.ui.screens.player.icons.MobileRotateLock
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -90,6 +92,9 @@ fun ControlsBottomView(
     onFullscreenClick: () -> Unit,
     onSeek: (Long) -> Unit,
     onSeekEnd: () -> Unit,
+    onSettingsClick: () -> Unit = {},
+    onServerClick: () -> Unit = {},
+    showServerButton: Boolean = false,
 ) {
     val systemBarsPadding = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
     val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
@@ -98,58 +103,14 @@ fun ControlsBottomView(
     val isEffectivelyFullscreen = !isInline || isLandscape || com.movie.app.best.util.FullscreenPlayerState.isActive
 
     if (isInline) {
-        var showPendingPosition by rememberSaveable { mutableStateOf(false) }
-        Row(
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (isLive) {
-                LiveBadge(
-                    liveOffsetMs = mediaPresentationState.liveOffsetMs,
-                    onCatchUpToLive = {
-                        val dur = player.duration.coerceAtLeast(0L)
-                        val target = if (dur > 6000L) dur - 6000L else dur
-                        if (target > 0L) player.seekTo(target)
-                    },
-                    isSmall = true,
-                    showOffset = false,
-                )
-            } else {
-                Text(
-                    text = mediaPresentationState.positionFormatted,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.85f),
-                )
-            }
-
-            Spacer(modifier = Modifier.width(10.dp))
-
-            CustomSeekbar(
-                modifier = Modifier.weight(1f),
-                position = if (isLive) (mediaPresentationState.duration - mediaPresentationState.liveOffsetMs).toFloat().coerceAtLeast(0f) else mediaPresentationState.position.toFloat(),
-                duration = mediaPresentationState.duration.toFloat(),
-                onSeek = { onSeek(it.toLong()) },
-                onSeekEnd = { onSeekEnd() },
-                isLive = isLive,
-                barHeight = if (isLive) 12.dp else 16.dp,
-                touchHeight = 32.dp,
-            )
-
-            Spacer(modifier = Modifier.width(10.dp))
-
-            if (isLive) {
-                LiveOffsetText(liveOffsetMs = mediaPresentationState.liveOffsetMs, isSmall = true)
-            } else {
-                Text(
-                    text = if (showPendingPosition) "-${mediaPresentationState.pendingPositionFormatted}" else mediaPresentationState.durationFormatted,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.85f),
-                    modifier = Modifier.noRippleClickable { showPendingPosition = !showPendingPosition },
-                )
-            }
-        }
+        TimeSeekbarRow(
+            modifier = modifier,
+            player = player,
+            mediaPresentationState = mediaPresentationState,
+            isLive = isLive,
+            onSeek = onSeek,
+            onSeekEnd = onSeekEnd,
+        )
     } else {
         val bottomPad = if (systemBarsPadding.calculateBottomPadding() == 0.dp) 16.dp else systemBarsPadding.calculateBottomPadding()
         Column(
@@ -159,51 +120,12 @@ fun ControlsBottomView(
                 .padding(top = 16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                var showPendingPosition by rememberSaveable { mutableStateOf(false) }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.noRippleClickable { if (!isLive) showPendingPosition = !showPendingPosition },
-                ) {
-                    if (isLive) {
-                        LiveBadge(
-                            liveOffsetMs = mediaPresentationState.liveOffsetMs,
-                            onCatchUpToLive = {
-                                val dur = player.duration.coerceAtLeast(0L)
-                                val target = if (dur > 6000L) dur - 6000L else dur
-                                if (target > 0L) player.seekTo(target)
-                            },
-                            isSmall = false,
-                        )
-                    } else {
-                        Text(
-                            text = when (showPendingPosition) {
-                                true -> "-${mediaPresentationState.pendingPositionFormatted}"
-                                false -> mediaPresentationState.positionFormatted
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White,
-                        )
-                        Text(text = " / ", style = MaterialTheme.typography.bodyMedium, color = Color.White)
-                        Text(
-                            text = mediaPresentationState.durationFormatted,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White,
-                        )
-                    }
-                }
-            }
-
-            CustomSeekbar(
-                position = if (isLive) (mediaPresentationState.duration - mediaPresentationState.liveOffsetMs).toFloat().coerceAtLeast(0f) else mediaPresentationState.position.toFloat(),
-                duration = mediaPresentationState.duration.toFloat(),
-                onSeek = { onSeek(it.toLong()) },
-                onSeekEnd = { onSeekEnd() },
+            TimeSeekbarRow(
+                player = player,
+                mediaPresentationState = mediaPresentationState,
                 isLive = isLive,
+                onSeek = onSeek,
+                onSeekEnd = onSeekEnd,
             )
 
             Row(
@@ -228,6 +150,19 @@ fun ControlsBottomView(
                 }
                 Spacer(modifier = Modifier.weight(1f))
 
+                PlayerButton(onClick = onSettingsClick) {
+                    Icon(
+                        imageVector = Icons.Outlined.Settings,
+                        contentDescription = "Player settings",
+                        modifier = Modifier.size(24.dp),
+                        tint = Color.White.copy(alpha = 0.95f),
+                    )
+                }
+                if (showServerButton) {
+                    PlayerButton(onClick = onServerClick) {
+                        Icon(imageVector = Icons.Default.Storage, contentDescription = "Server source")
+                    }
+                }
                 PlayerButton(onClick = onFullscreenClick) {
                     Icon(
                         imageVector = if (isEffectivelyFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
@@ -235,6 +170,69 @@ fun ControlsBottomView(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun TimeSeekbarRow(
+    modifier: Modifier = Modifier,
+    player: Player,
+    mediaPresentationState: MediaPresentationState,
+    isLive: Boolean,
+    onSeek: (Long) -> Unit,
+    onSeekEnd: () -> Unit,
+) {
+    var showPendingPosition by rememberSaveable { mutableStateOf(false) }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (isLive) {
+            LiveBadge(
+                liveOffsetMs = mediaPresentationState.liveOffsetMs,
+                onCatchUpToLive = {
+                    val dur = player.duration.coerceAtLeast(0L)
+                    val target = if (dur > 6000L) dur - 6000L else dur
+                    if (target > 0L) player.seekTo(target)
+                },
+                isSmall = true,
+                showOffset = false,
+            )
+        } else {
+            Text(
+                text = mediaPresentationState.positionFormatted,
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.85f),
+            )
+        }
+
+        Spacer(modifier = Modifier.width(10.dp))
+
+        CustomSeekbar(
+            modifier = Modifier.weight(1f),
+            position = if (isLive) (mediaPresentationState.duration - mediaPresentationState.liveOffsetMs).toFloat().coerceAtLeast(0f) else mediaPresentationState.position.toFloat(),
+            duration = mediaPresentationState.duration.toFloat(),
+            onSeek = { onSeek(it.toLong()) },
+            onSeekEnd = { onSeekEnd() },
+            isLive = isLive,
+            barHeight = if (isLive) 12.dp else 16.dp,
+            touchHeight = 32.dp,
+        )
+
+        Spacer(modifier = Modifier.width(10.dp))
+
+        if (isLive) {
+            LiveOffsetText(liveOffsetMs = mediaPresentationState.liveOffsetMs, isSmall = true)
+        } else {
+            Text(
+                text = if (showPendingPosition) "-${mediaPresentationState.pendingPositionFormatted}" else mediaPresentationState.durationFormatted,
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.85f),
+                modifier = Modifier.noRippleClickable { showPendingPosition = !showPendingPosition },
+            )
         }
     }
 }

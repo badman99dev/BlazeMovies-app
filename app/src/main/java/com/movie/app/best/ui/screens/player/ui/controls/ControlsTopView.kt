@@ -12,11 +12,6 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Audiotrack
-import androidx.compose.material.icons.filled.ClosedCaption
-import androidx.compose.material.icons.filled.HighQuality
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.outlined.Settings
@@ -31,25 +26,12 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.movie.app.best.ui.screens.player.buttons.PlayerButton
-import com.movie.app.best.ui.screens.player.ui.icons.ClosedCaptionOutlined
 
 @Composable
 fun ControlsTopView(
     modifier: Modifier = Modifier,
     title: String,
     isInline: Boolean = false,
-    onAudioClick: () -> Unit = {},
-    onQualityClick: () -> Unit = {},
-    onDecoderClick: () -> Unit = {},
-    showDecoderButton: Boolean = false,
-    decoderIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
-    decoderContentDescription: String = "Decoder",
-    onPlaybackSpeedClick: () -> Unit = {},
-    onSubtitleClick: () -> Unit = {},
-    onSubtitleLongClick: (() -> Unit)? = null,
-    isCaptionOn: Boolean = false,
-    onServerClick: () -> Unit = {},
-    showServerButton: Boolean = false,
     onSettingsClick: () -> Unit = {},
     onFullscreenClick: () -> Unit = {},
     isFullscreen: Boolean = false,
@@ -114,41 +96,6 @@ fun ControlsTopView(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                PlayerButton(onClick = onPlaybackSpeedClick) {
-                    Icon(imageVector = Icons.Default.Speed, contentDescription = null)
-                }
-                PlayerButton(onClick = onSubtitleClick, onLongClick = onSubtitleLongClick) {
-                    Icon(
-                        imageVector = if (isCaptionOn) Icons.Default.ClosedCaption else ClosedCaptionOutlined,
-                        contentDescription = "Captions",
-                        tint = Color.White.copy(alpha = if (isCaptionOn) 1f else 0.7f)
-                    )
-                }
-                PlayerButton(onClick = onAudioClick) {
-                    Icon(imageVector = Icons.Default.Audiotrack, contentDescription = null)
-                }
-                if (showDecoderButton) {
-                    PlayerButton(onClick = onDecoderClick) {
-                        Icon(
-                            imageVector = decoderIcon ?: Icons.Default.HighQuality,
-                            contentDescription = decoderContentDescription
-                        )
-                    }
-                } else {
-                    PlayerButton(onClick = onQualityClick) {
-                        Icon(imageVector = Icons.Default.HighQuality, contentDescription = null)
-                    }
-                }
-                if (showServerButton) {
-                    PlayerButton(onClick = onServerClick) {
-                        Icon(imageVector = Icons.Default.Storage, contentDescription = null)
-                    }
-                }
-            }
         }
     }
 }

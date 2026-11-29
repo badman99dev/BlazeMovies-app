@@ -24,6 +24,8 @@ fun BoxScope.OverlayShowView(
     onServerOptionSelected: ((String) -> Unit)? = null,
     decoderMode: LocalPlaybackSettings.Mode? = null,
     onDecoderModeSelected: ((LocalPlaybackSettings.Mode) -> Unit)? = null,
+    isInline: Boolean = false,
+    onSettingsItemClick: (OverlayViewType) -> Unit = {},
 ) {
     Box(
         modifier = Modifier
@@ -31,6 +33,20 @@ fun BoxScope.OverlayShowView(
             .then(
                 if (overlayView != null) Modifier.noRippleClickable(onClick = onDismiss) else Modifier,
             ),
+    )
+
+    PlayerSettingsHub(
+        show = overlayView == OverlayViewType.SETTINGS,
+        player = player,
+        isInline = isInline,
+        decoderMode = decoderMode,
+        onDecoderModeSelected = onDecoderModeSelected,
+        customAudioTracks = customAudioTracks,
+        selectedAudioTrack = selectedAudioTrack,
+        serverOptions = serverOptions,
+        selectedServerOptionId = selectedServerOptionId,
+        onItemClick = onSettingsItemClick,
+        onDismiss = onDismiss,
     )
 
     if (customAudioTracks != null) {
