@@ -637,36 +637,45 @@ fun ControlsMiddleView(
             modifier = Modifier.size(64.dp),
             contentAlignment = Alignment.Center,
         ) {
-            AnimatedVisibility(
-                visible = !isBuffering,
-                enter = fadeIn(),
-                exit = fadeOut(),
-            ) {
-                PlayerButton(
-                    modifier = Modifier.size(64.dp),
-                    onClick = {
-                        try {
-                            if (isPlaying) {
-                                player.pause()
-                            } else {
-                                if (player.playbackState == Player.STATE_IDLE) {
-                                    player.prepare()
-                                }
-                                player.play()
-                            }
-                        } catch (_: Exception) {}
-                    },
-                ) {
-                    PlayPauseMorphIcon(
-                        isPlaying = isPlaying,
-                        size = 44.dp,
-                        tint = Color.White,
-                    )
-                }
-            }
+            AnimatedPlayPause(
+                player = player,
+                isPlaying = isPlaying,
+                isBuffering = isBuffering,
+            )
         }
         PlayerButton(onClick = { player.seekForward() }) {
             Icon(imageVector = Icons.Default.Forward30, contentDescription = "Forward 30 seconds", modifier = Modifier.size(28.dp))
+        }
+    }
+}
+
+@Composable
+private fun AnimatedPlayPause(player: Player, isPlaying: Boolean, isBuffering: Boolean) {
+    AnimatedVisibility(
+        visible = !isBuffering,
+        enter = fadeIn(),
+        exit = fadeOut(),
+    ) {
+        PlayerButton(
+            modifier = Modifier.size(64.dp),
+            onClick = {
+                try {
+                    if (isPlaying) {
+                        player.pause()
+                    } else {
+                        if (player.playbackState == Player.STATE_IDLE) {
+                            player.prepare()
+                        }
+                        player.play()
+                    }
+                } catch (_: Exception) {}
+            },
+        ) {
+            PlayPauseMorphIcon(
+                isPlaying = isPlaying,
+                size = 44.dp,
+                tint = Color.White,
+            )
         }
     }
 }
