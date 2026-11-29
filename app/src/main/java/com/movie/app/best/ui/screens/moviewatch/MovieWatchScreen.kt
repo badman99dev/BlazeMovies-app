@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.SmartDisplay
 import androidx.compose.material3.CircularProgressIndicator
+import com.movie.app.best.ui.components.BlazeBufferingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -491,7 +492,7 @@ fun MovieWatchScreen(
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                CircularProgressIndicator(color = AppRed, modifier = Modifier.size(48.dp))
+                BlazeBufferingIndicator(size = 52.dp)
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = "Loading...",

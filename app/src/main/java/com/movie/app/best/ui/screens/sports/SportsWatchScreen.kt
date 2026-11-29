@@ -64,6 +64,7 @@ import com.movie.app.best.ui.screens.player.PlayerFactory
 import com.movie.app.best.util.NetworkUtils
 import com.movie.app.best.ui.components.LoginRequiredDialog
 import com.movie.app.best.ui.components.TeamFlagBadge
+import com.movie.app.best.ui.components.BlazeBufferingIndicator
 import com.movie.app.best.ui.screens.sports.components.LiveChatSheet
 import com.movie.app.best.ui.screens.sports.components.LiveChatStrip
 import com.movie.app.best.ui.theme.AppRed
@@ -599,11 +600,7 @@ fun SportsWatchScreen(
                                     .background(Color.Black),
                                 contentAlignment = Alignment.Center
                             ) {
-                                CircularProgressIndicator(
-                                    color = Color.White,
-                                    modifier = Modifier.size(64.dp),
-                                    strokeWidth = 3.5.dp
-                                )
+                                BlazeBufferingIndicator(size = 64.dp)
                             }
                         }
 
@@ -678,11 +675,7 @@ fun SportsWatchScreen(
                                     .background(Color.Black),
                                 contentAlignment = Alignment.Center
                             ) {
-                                CircularProgressIndicator(
-                                    color = Color.White,
-                                    modifier = Modifier.size(64.dp),
-                                    strokeWidth = 3.5.dp
-                                )
+                                BlazeBufferingIndicator(size = 64.dp)
                             }
                         }
                     }

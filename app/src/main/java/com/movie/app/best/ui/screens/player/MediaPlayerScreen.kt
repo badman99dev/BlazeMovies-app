@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.VolumeOff
 import com.movie.app.best.ui.screens.player.ui.icons.BrightnessMediumOutlined
 import androidx.compose.material.icons.filled.Brightness6
 import androidx.compose.material3.CircularProgressIndicator
+import com.movie.app.best.ui.components.BlazeBufferingIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -232,9 +233,9 @@ fun MediaPlayerScreen(
                 }
 
                 if (mediaPresentationState.isBuffering) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.Center).size(72.dp),
-                        color = Color.White,
+                    BlazeBufferingIndicator(
+                        modifier = Modifier.align(Alignment.Center),
+                        size = 72.dp,
                     )
                 }
 

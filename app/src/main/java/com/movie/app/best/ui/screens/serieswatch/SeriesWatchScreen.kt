@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
+import com.movie.app.best.ui.components.BlazeBufferingIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -707,7 +708,7 @@ fun SeriesWatchScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator(color = AppRed, modifier = Modifier.size(40.dp))
+                            BlazeBufferingIndicator(size = 44.dp)
                             Spacer(modifier = Modifier.height(12.dp))
                             Text("Fetching episodes...", color = Color.White.copy(alpha = 0.5f), fontSize = 14.sp)
                         }

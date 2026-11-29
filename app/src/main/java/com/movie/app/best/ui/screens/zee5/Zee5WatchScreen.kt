@@ -55,6 +55,7 @@ import com.movie.app.best.data.debug.DebugInterceptor
 import com.movie.app.best.data.debug.Zee5False404Interceptor
 import com.movie.app.best.data.model.Zee5Item
 import com.movie.app.best.ui.components.GlassBadge
+import com.movie.app.best.ui.components.BlazeBufferingIndicator
 import com.movie.app.best.ui.screens.player.MediaPlayerScreen
 import com.movie.app.best.ui.screens.player.PlayerFactory
 import com.movie.app.best.ui.theme.AppBlack
@@ -329,7 +330,7 @@ fun Zee5WatchScreen(
 
                     if (state.isFetchingStream) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator(color = AppRed, modifier = Modifier.size(48.dp))
+                            BlazeBufferingIndicator(size = 52.dp)
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = "Loading...",

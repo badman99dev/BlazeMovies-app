@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import com.movie.app.best.ui.components.BlazeBufferingIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -481,11 +482,7 @@ fun LiveTvWatchScreen(
                                 .background(Color.Black),
                             contentAlignment = Alignment.Center
                         ) {
-                            CircularProgressIndicator(
-                                color = AppRed,
-                                modifier = Modifier.size(30.dp),
-                                strokeWidth = 3.dp
-                            )
+                            BlazeBufferingIndicator(size = 44.dp)
                         }
                     }
 
