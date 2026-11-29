@@ -64,7 +64,7 @@ fun BoxScope.PlayerSettingsSheet(
     onItemClick: (OverlayViewType) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    OverlayView(modifier = modifier, show = show, title = "Settings") {
+    OverlayView(modifier = modifier, show = show, title = "Settings", wrapContent = true) {
         Column(
             modifier = Modifier
                 .verticalScroll(rememberScrollState())

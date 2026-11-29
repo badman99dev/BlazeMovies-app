@@ -98,8 +98,8 @@ fun ControlsBottomView(
 ) {
     val systemBarsPadding = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
     val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val isLandscape = context.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val isLandscape = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val isEffectivelyFullscreen = !isInline || isLandscape || com.movie.app.best.util.FullscreenPlayerState.isActive
 
     if (isInline) {

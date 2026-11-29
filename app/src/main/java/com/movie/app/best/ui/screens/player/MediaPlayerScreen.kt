@@ -1,5 +1,6 @@
 package com.movie.app.best.ui.screens.player
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInHorizontally
@@ -53,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -76,27 +78,18 @@ import com.movie.app.best.ui.screens.player.state.rememberVolumeAndBrightnessGes
 import com.movie.app.best.ui.screens.player.state.rememberVolumeState
 import com.movie.app.best.ui.screens.player.state.seekAmountFormatted
 import com.movie.app.best.ui.screens.player.state.seekToPositionFormated
-import com.movie.app.best.ui.screens.player.ui.AudioTrackSelectorView
-import com.movie.app.best.ui.screens.player.ui.CustomAudioTrackSelectorView
-import com.movie.app.best.ui.screens.player.ui.SubtitleSelectorView
 import com.movie.app.best.ui.screens.player.ui.DoubleTapIndicator
 import com.movie.app.best.ui.screens.player.ui.OverlayShowView
 import com.movie.app.best.ui.screens.player.ui.OverlayViewType
-import com.movie.app.best.ui.screens.player.ui.PlaybackSpeedSelectorView
 import com.movie.app.best.ui.screens.player.ui.PlayerGestures
-import com.movie.app.best.ui.screens.player.ui.QualitySelectorView
-import com.movie.app.best.ui.screens.player.ui.DecoderSelectorView
 import com.movie.app.best.data.settings.LocalPlaybackSettings
-import com.movie.app.best.ui.screens.player.ui.ServerSourceSelectorView
 import com.movie.app.best.ui.screens.player.ui.ShutterView
 import com.movie.app.best.data.settings.PlayerRotationSettings
 import com.movie.app.best.ui.screens.player.ui.PlayerVignette
 import com.movie.app.best.ui.screens.player.ui.VerticalGestureIndicator
-import com.movie.app.best.ui.screens.player.ui.VideoContentScaleSelectorView
 import com.movie.app.best.ui.screens.player.ui.controls.ControlsBottomView
 import com.movie.app.best.ui.screens.player.ui.controls.ControlsTopView
 import com.movie.app.best.ui.screens.player.extensions.nameRes
-import com.movie.app.best.ui.screens.player.ui.PlayerSettingsHub
 import kotlin.time.Duration.Companion.seconds
 
 val LocalControlsVisibilityState = compositionLocalOf<ControlsVisibilityState?> { null }
@@ -196,16 +189,31 @@ fun MediaPlayerScreen(
         }
     }
 
+    // System back closes the open sheet first (sub-sheet -> hub -> closed) before the host
+    // screen's own back handler runs (which would exit fullscreen / leave the screen).
+    BackHandler(enabled = overlayView != null) { closeOverlay() }
+
+    // Keep the portrait dialog composed briefly after closing so the sheet can slide out.
+    var keepOverlayDialogOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(overlayView) {
+        if (overlayView != null) {
+            keepOverlayDialogOpen = true
+        } else if (keepOverlayDialogOpen) {
+            kotlinx.coroutines.delay(320L)
+            keepOverlayDialogOpen = false
+        }
+    }
+
     // Shared fullscreen toggle for the portrait top-right button and the bottom bar.
-    val isEffectivelyFullscreen = !isInline ||
-        context.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE ||
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val isEffectivelyFullscreen = !isInline || isLandscape ||
         com.movie.app.best.util.FullscreenPlayerState.isActive
     val goFullscreen: () -> Unit = {
         val customFullscreen = onFullscreenClick
         if (customFullscreen != null) {
             customFullscreen()
         } else {
-            val isLandscape = context.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
             if (isLandscape) {
                 activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             } else {
@@ -414,7 +422,7 @@ fun MediaPlayerScreen(
                 }
             }
 
-            if (isInline && overlayView != null) {
+            if (isInline && (overlayView != null || keepOverlayDialogOpen)) {
                 Dialog(
                     onDismissRequest = { closeOverlay() },
                     properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -426,81 +434,26 @@ fun MediaPlayerScreen(
                                 .background(Color.Black.copy(alpha = 0.7f))
                                 .clickable { closeOverlay() }
                         )
-                        when (overlayView) {
-                            OverlayViewType.SETTINGS -> PlayerSettingsHub(
-                                show = true,
-                                player = player,
-                                isInline = isInline,
-                                decoderMode = decoderMode,
-                                onDecoderModeSelected = onDecoderModeSelected,
-                                customAudioTracks = customAudioTracks,
-                                selectedAudioTrack = selectedAudioTrack,
-                                serverOptions = serverOptions,
-                                selectedServerOptionId = selectedServerOptionId,
-                                onItemClick = {
-                                    overlayParent = OverlayViewType.SETTINGS
-                                    overlayView = it
-                                },
-                                onDismiss = { closeOverlay() }
-                            )
-                            OverlayViewType.AUDIO_SELECTOR -> if (customAudioTracks != null) {
-                                CustomAudioTrackSelectorView(
-                                    show = true,
-                                    tracks = customAudioTracks,
-                                    selected = selectedAudioTrack,
-                                    onSelect = { onAudioTrackSelected?.invoke(it) },
-                                    onDismiss = { closeOverlay() }
-                                )
-                            } else {
-                                AudioTrackSelectorView(
-                                    show = true,
-                                    player = player,
-                                    onDismiss = { closeOverlay() }
-                                )
-                            }
-                            OverlayViewType.SUBTITLE_SELECTOR -> SubtitleSelectorView(
-                                show = true,
-                                player = player,
-                                onDismiss = { closeOverlay() }
-                            )
-                            OverlayViewType.DECODER_SELECTOR -> {
-                                val mode = decoderMode
-                                val onSelect = onDecoderModeSelected
-                                if (mode != null && onSelect != null) {
-                                    DecoderSelectorView(
-                                        show = true,
-                                        selected = mode,
-                                        onSelect = { onSelect(it) },
-                                        onDismiss = { closeOverlay() }
-                                    )
-                                }
-                            }
-                            OverlayViewType.QUALITY_SELECTOR -> QualitySelectorView(
-                                show = true,
-                                player = player,
-                                onDismiss = { closeOverlay() }
-                            )
-                            OverlayViewType.SERVER_SELECTOR -> if (!serverOptions.isNullOrEmpty()) {
-                                ServerSourceSelectorView(
-                                    show = true,
-                                    options = serverOptions,
-                                    selectedId = selectedServerOptionId,
-                                    onSelect = { onServerOptionSelected?.invoke(it) },
-                                    onDismiss = { closeOverlay() }
-                                )
-                            }
-                            OverlayViewType.PLAYBACK_SPEED -> PlaybackSpeedSelectorView(
-                                show = true,
-                                player = player
-                            )
-                            OverlayViewType.VIDEO_CONTENT_SCALE -> VideoContentScaleSelectorView(
-                                show = true,
-                                videoContentScale = videoZoomAndContentScaleState.videoContentScale,
-                                onVideoContentScaleChanged = { videoZoomAndContentScaleState.onVideoContentScaleChanged(it) },
-                                onDismiss = { closeOverlay() }
-                            )
-                            else -> {}
-                        }
+                        OverlayShowView(
+                            player = player,
+                            overlayView = overlayView,
+                            videoContentScale = videoZoomAndContentScaleState.videoContentScale,
+                            onDismiss = { closeOverlay() },
+                            onVideoContentScaleChanged = { videoZoomAndContentScaleState.onVideoContentScaleChanged(it) },
+                            customAudioTracks = customAudioTracks,
+                            selectedAudioTrack = selectedAudioTrack,
+                            onAudioTrackSelected = onAudioTrackSelected,
+                            serverOptions = serverOptions,
+                            selectedServerOptionId = selectedServerOptionId,
+                            onServerOptionSelected = onServerOptionSelected,
+                            decoderMode = decoderMode,
+                            onDecoderModeSelected = onDecoderModeSelected,
+                            isInline = isInline,
+                            onSettingsItemClick = {
+                                overlayParent = OverlayViewType.SETTINGS
+                                overlayView = it
+                            },
+                        )
                     }
                 }
             } else {

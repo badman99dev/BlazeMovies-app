@@ -17,10 +17,12 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -46,6 +48,7 @@ fun BoxScope.OverlayView(
     modifier: Modifier = Modifier,
     show: Boolean,
     title: String,
+    wrapContent: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val configuration = LocalConfiguration.current
@@ -71,7 +74,15 @@ fun BoxScope.OverlayView(
                 if (isPortrait) {
                     Modifier
                         .fillMaxWidth()
-                        .fillMaxHeight(0.48f)
+                        .then(
+                            if (wrapContent) {
+                                Modifier
+                                    .wrapContentHeight()
+                                    .heightIn(max = (configuration.screenHeightDp * 0.7f).dp)
+                            } else {
+                                Modifier.fillMaxHeight(0.48f)
+                            }
+                        )
                         .padding(horizontal = 12.dp)
                 } else {
                     Modifier.fillMaxWidth(0.45f).fillMaxHeight()
