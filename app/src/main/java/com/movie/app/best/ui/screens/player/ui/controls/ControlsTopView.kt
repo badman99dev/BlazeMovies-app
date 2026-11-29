@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -47,6 +48,7 @@ fun ControlsTopView(
     isCaptionOn: Boolean = false,
     onServerClick: () -> Unit = {},
     showServerButton: Boolean = false,
+    onSettingsClick: () -> Unit = {},
     onBackClick: () -> Unit,
 ) {
     val systemBarsPadding = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
@@ -61,43 +63,16 @@ fun ControlsTopView(
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.Top,
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(0.dp),
+            PlayerButton(
+                containerColor = Color.Black.copy(alpha = 0.35f),
+                onClick = onSettingsClick,
             ) {
-                PlayerButton(onClick = onPlaybackSpeedClick) {
-                    Icon(imageVector = Icons.Default.Speed, contentDescription = null, modifier = Modifier.size(24.dp), tint = Color.White.copy(alpha = 0.85f))
-                }
-                PlayerButton(onClick = onSubtitleClick, onLongClick = onSubtitleLongClick) {
-                    Icon(
-                        imageVector = if (isCaptionOn) Icons.Default.ClosedCaption else ClosedCaptionOutlined,
-                        contentDescription = "Captions",
-                        modifier = Modifier.size(24.dp),
-                        tint = Color.White.copy(alpha = if (isCaptionOn) 0.95f else 0.7f)
-                    )
-                }
-                PlayerButton(onClick = onAudioClick) {
-                    Icon(imageVector = Icons.Default.Audiotrack, contentDescription = null, modifier = Modifier.size(24.dp), tint = Color.White.copy(alpha = 0.85f))
-                }
-                if (showDecoderButton) {
-                    PlayerButton(onClick = onDecoderClick) {
-                        Icon(
-                            imageVector = decoderIcon ?: Icons.Default.HighQuality,
-                            contentDescription = decoderContentDescription,
-                            modifier = Modifier.size(24.dp),
-                            tint = Color.White.copy(alpha = 0.9f)
-                        )
-                    }
-                } else {
-                    PlayerButton(onClick = onQualityClick) {
-                        Icon(imageVector = Icons.Default.HighQuality, contentDescription = null, modifier = Modifier.size(24.dp), tint = Color.White.copy(alpha = 0.85f))
-                    }
-                }
-                if (showServerButton) {
-                    PlayerButton(onClick = onServerClick) {
-                        Icon(imageVector = Icons.Default.Storage, contentDescription = null, modifier = Modifier.size(24.dp), tint = Color.White.copy(alpha = 0.85f))
-                    }
-                }
+                Icon(
+                    imageVector = Icons.Default.Settings,
+                    contentDescription = "Player settings",
+                    modifier = Modifier.size(24.dp),
+                    tint = Color.White.copy(alpha = 0.95f),
+                )
             }
         }
     } else {

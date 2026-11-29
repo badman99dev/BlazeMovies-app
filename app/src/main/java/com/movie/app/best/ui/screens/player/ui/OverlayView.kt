@@ -112,6 +112,7 @@ fun BoxScope.OverlayView(
 }
 
 enum class OverlayViewType {
+    SETTINGS,
     AUDIO_SELECTOR,
     QUALITY_SELECTOR,
     DECODER_SELECTOR,

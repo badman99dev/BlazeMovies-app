@@ -124,3 +124,9 @@ private fun computeSelectedHeight(player: Player): Int {
 
     return Media3TrackMappers.selectedVideoHeight(player)
 }
+
+/** Current quality as a short label — "Auto" or "1080p". Used by the settings hub sheet. */
+fun qualityLabel(player: Player): String {
+    val height = computeSelectedHeight(player)
+    return if (height == 0) "Auto" else "${height}p"
+}

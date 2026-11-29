@@ -101,6 +101,17 @@ import com.movie.app.best.ui.screens.player.ui.VideoContentScaleSelectorView
 import com.movie.app.best.ui.screens.player.ui.controls.ControlsBottomView
 import com.movie.app.best.ui.screens.player.ui.controls.ControlsTopView
 import com.movie.app.best.ui.screens.player.extensions.nameRes
+import com.movie.app.best.ui.screens.player.extensions.getName
+import com.movie.app.best.ui.screens.player.ui.PlayerSettingsItem
+import com.movie.app.best.ui.screens.player.ui.PlayerSettingsSheet
+import com.movie.app.best.ui.screens.player.ui.qualityLabel
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.HighQuality
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Audiotrack
+import androidx.compose.material.icons.filled.ClosedCaption
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.AspectRatio
 import kotlin.time.Duration.Companion.seconds
 
 val LocalControlsVisibilityState = compositionLocalOf<ControlsVisibilityState?> { null }
@@ -150,6 +161,7 @@ fun MediaPlayerScreen(
     // Captions: outlined icon when off/unavailable, filled when a text track is rendering.
     val textTracksState = rememberTracksState(player, C.TRACK_TYPE_TEXT)
     val isCaptionOn = textTracksState.tracks.any { it.isSelected }
+    val audioTracksState = rememberTracksState(player, C.TRACK_TYPE_AUDIO)
     val controlsVisibilityState = rememberControlsVisibilityState(
         player = player,
         hideAfter = 4.seconds,
@@ -190,6 +202,18 @@ fun MediaPlayerScreen(
     }
 
     var overlayView by remember { mutableStateOf<OverlayViewType?>(null) }
+    var overlayParent by remember { mutableStateOf<OverlayViewType?>(null) }
+
+    // Second-level sheets (opened from the settings hub) slide back to the hub on dismiss.
+    val closeOverlay: () -> Unit = {
+        val parent = overlayParent
+        if (parent != null) {
+            overlayParent = null
+            overlayView = parent
+        } else {
+            overlayView = null
+        }
+    }
 
     // Tap = toggle captions, long press = subtitle track sheet.
     val toggleCaptions = {
@@ -200,6 +224,42 @@ fun MediaPlayerScreen(
                 controlsVisibilityState.hideControls()
                 overlayView = OverlayViewType.SUBTITLE_SELECTOR
             }
+        }
+    }
+
+    // Values for the settings hub sheet (computed at open time; the sheet recomposes when opened).
+    val speedValue = run {
+        val s = player.playbackParameters.speed
+        val rounded = (s * 100).toInt() / 100f
+        if (rounded == rounded.toInt().toFloat()) "${rounded.toInt()}x" else "${rounded}x"
+    }
+    val audioValue = if (customAudioTracks != null) {
+        selectedAudioTrack ?: "Default"
+    } else {
+        audioTracksState.tracks.withIndex().firstOrNull { it.value.isSelected }
+            ?.let { it.value.mediaTrackGroup.getName(C.TRACK_TYPE_AUDIO, it.index) }
+            ?: "Default"
+    }
+    val subtitleValue = textTracksState.tracks.withIndex().firstOrNull { it.value.isSelected }
+        ?.let { it.value.mediaTrackGroup.getName(C.TRACK_TYPE_TEXT, it.index) }
+        ?: "Off"
+    val serverValue = serverOptions?.firstOrNull { it.id == selectedServerOptionId }?.label
+        ?: serverOptions?.firstOrNull()?.label
+    val zoomValue = videoZoomAndContentScaleState.videoContentScale.nameRes()
+
+    val settingsItems = buildList {
+        if (decoderMode == null) {
+            add(PlayerSettingsItem(OverlayViewType.QUALITY_SELECTOR, Icons.Default.HighQuality, "Quality", qualityLabel(player)))
+        }
+        add(PlayerSettingsItem(OverlayViewType.PLAYBACK_SPEED, Icons.Default.Speed, "Playback speed", speedValue))
+        add(PlayerSettingsItem(OverlayViewType.AUDIO_SELECTOR, Icons.Default.Audiotrack, "Audio track", audioValue))
+        add(PlayerSettingsItem(OverlayViewType.SUBTITLE_SELECTOR, Icons.Default.ClosedCaption, "Subtitles", subtitleValue))
+        if (!serverOptions.isNullOrEmpty()) {
+            add(PlayerSettingsItem(OverlayViewType.SERVER_SELECTOR, Icons.Default.Storage, "Server source", serverValue))
+        }
+        add(PlayerSettingsItem(OverlayViewType.VIDEO_CONTENT_SCALE, Icons.Default.AspectRatio, "Video zoom", zoomValue))
+        if (decoderMode != null && onDecoderModeSelected != null) {
+            add(PlayerSettingsItem(OverlayViewType.DECODER_SELECTOR, decoderMode.icon(), "Decoder", decoderMode.label))
         }
     }
 
@@ -314,6 +374,11 @@ fun MediaPlayerScreen(
                                         overlayView = OverlayViewType.SERVER_SELECTOR
                                     },
                                     showServerButton = !serverOptions.isNullOrEmpty(),
+                                    onSettingsClick = {
+                                        controlsVisibilityState.hideControls()
+                                        overlayParent = null
+                                        overlayView = OverlayViewType.SETTINGS
+                                    },
                                     onBackClick = onBackClick,
                                 )
                             }
@@ -428,7 +493,7 @@ fun MediaPlayerScreen(
 
             if (isInline && overlayView != null) {
                 Dialog(
-                    onDismissRequest = { overlayView = null },
+                    onDismissRequest = { closeOverlay() },
                     properties = DialogProperties(usePlatformDefaultWidth = false)
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
@@ -436,28 +501,37 @@ fun MediaPlayerScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .background(Color.Black.copy(alpha = 0.7f))
-                                .clickable { overlayView = null }
+                                .clickable { closeOverlay() }
                         )
                         when (overlayView) {
+                            OverlayViewType.SETTINGS -> PlayerSettingsSheet(
+                                show = true,
+                                items = settingsItems,
+                                onItemClick = {
+                                    overlayParent = OverlayViewType.SETTINGS
+                                    overlayView = it
+                                },
+                                onDismiss = { closeOverlay() }
+                            )
                             OverlayViewType.AUDIO_SELECTOR -> if (customAudioTracks != null) {
                                 CustomAudioTrackSelectorView(
                                     show = true,
                                     tracks = customAudioTracks,
                                     selected = selectedAudioTrack,
                                     onSelect = { onAudioTrackSelected?.invoke(it) },
-                                    onDismiss = { overlayView = null }
+                                    onDismiss = { closeOverlay() }
                                 )
                             } else {
                                 AudioTrackSelectorView(
                                     show = true,
                                     player = player,
-                                    onDismiss = { overlayView = null }
+                                    onDismiss = { closeOverlay() }
                                 )
                             }
                             OverlayViewType.SUBTITLE_SELECTOR -> SubtitleSelectorView(
                                 show = true,
                                 player = player,
-                                onDismiss = { overlayView = null }
+                                onDismiss = { closeOverlay() }
                             )
                             OverlayViewType.DECODER_SELECTOR -> {
                                 val mode = decoderMode
@@ -467,14 +541,14 @@ fun MediaPlayerScreen(
                                         show = true,
                                         selected = mode,
                                         onSelect = { onSelect(it) },
-                                        onDismiss = { overlayView = null }
+                                        onDismiss = { closeOverlay() }
                                     )
                                 }
                             }
                             OverlayViewType.QUALITY_SELECTOR -> QualitySelectorView(
                                 show = true,
                                 player = player,
-                                onDismiss = { overlayView = null }
+                                onDismiss = { closeOverlay() }
                             )
                             OverlayViewType.SERVER_SELECTOR -> if (!serverOptions.isNullOrEmpty()) {
                                 ServerSourceSelectorView(
@@ -482,7 +556,7 @@ fun MediaPlayerScreen(
                                     options = serverOptions,
                                     selectedId = selectedServerOptionId,
                                     onSelect = { onServerOptionSelected?.invoke(it) },
-                                    onDismiss = { overlayView = null }
+                                    onDismiss = { closeOverlay() }
                                 )
                             }
                             OverlayViewType.PLAYBACK_SPEED -> PlaybackSpeedSelectorView(
@@ -493,7 +567,7 @@ fun MediaPlayerScreen(
                                 show = true,
                                 videoContentScale = videoZoomAndContentScaleState.videoContentScale,
                                 onVideoContentScaleChanged = { videoZoomAndContentScaleState.onVideoContentScaleChanged(it) },
-                                onDismiss = { overlayView = null }
+                                onDismiss = { closeOverlay() }
                             )
                             else -> {}
                         }
