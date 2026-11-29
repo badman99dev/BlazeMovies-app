@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -36,7 +36,6 @@ import com.movie.app.best.ui.screens.player.icons.MobileRotate
 import com.movie.app.best.ui.screens.player.icons.MobileRotateLock
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -138,20 +137,6 @@ fun ControlsBottomView(
                         )
                     }
                 }
-
-                Spacer(modifier = Modifier.weight(1f))
-
-                IconButton(
-                    onClick = onFullscreenClick,
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(
-                        imageVector = if (isEffectivelyFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
-                        contentDescription = if (isEffectivelyFullscreen) "Exit Fullscreen" else "Fullscreen",
-                        modifier = Modifier.size(24.dp),
-                        tint = Color.White.copy(alpha = 0.9f),
-                    )
-                }
             }
 
             CustomSeekbar(
@@ -161,6 +146,7 @@ fun ControlsBottomView(
                 onSeekEnd = { onSeekEnd() },
                 isLive = isLive,
                 barHeight = if (isLive) 12.dp else 16.dp,
+                touchHeight = if (isLive) 32.dp else 44.dp,
             )
         }
     } else {
@@ -261,6 +247,7 @@ private fun CustomSeekbar(
     onSeekEnd: () -> Unit,
     isLive: Boolean = false,
     barHeight: Dp = if (isLive) 12.dp else 20.dp,
+    touchHeight: Dp = 40.dp,
 ) {
     val primaryColor = MaterialTheme.colorScheme.primary
     val trackHeight = 3.dp
@@ -283,10 +270,21 @@ private fun CustomSeekbar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(barHeight)
+            .height(touchHeight)
             .onGloballyPositioned { coordinates ->
                 sliderWidth = coordinates.size.width.toFloat()
             }
+            .then(
+                if (!canSeek) Modifier else Modifier.pointerInput(canSeek, virtualDuration) {
+                    detectTapGestures { offset ->
+                        val pos = ((offset.x / sliderWidth) * virtualDuration).coerceIn(minSafePosition, maxSafePosition)
+                        isDragging = false
+                        dragPosition = pos
+                        onSeek(pos)
+                        onSeekEnd()
+                    }
+                }
+            )
             .then(
                 if (!canSeek) Modifier else Modifier.pointerInput(canSeek, virtualDuration) {
                     detectHorizontalDragGestures(
@@ -305,9 +303,10 @@ private fun CustomSeekbar(
                         }
                     )
                 }
-            )
+            ),
+        contentAlignment = Alignment.BottomCenter,
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        Canvas(modifier = Modifier.fillMaxWidth().height(barHeight)) {
             if (sliderWidth <= 0f) return@Canvas
             
             val centerY = size.height / 2

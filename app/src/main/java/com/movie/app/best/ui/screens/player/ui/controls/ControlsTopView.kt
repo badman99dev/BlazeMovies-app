@@ -17,7 +17,9 @@ import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -49,6 +51,8 @@ fun ControlsTopView(
     onServerClick: () -> Unit = {},
     showServerButton: Boolean = false,
     onSettingsClick: () -> Unit = {},
+    onFullscreenClick: () -> Unit = {},
+    isFullscreen: Boolean = false,
     onBackClick: () -> Unit,
 ) {
     val systemBarsPadding = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
@@ -58,18 +62,29 @@ fun ControlsTopView(
         Row(
             modifier = modifier
                 .padding(start = systemBarsPadding.calculateLeftPadding(layoutDirection), end = systemBarsPadding.calculateRightPadding(layoutDirection), top = 0.dp, bottom = 0.dp)
-                .padding(horizontal = 4.dp, vertical = 4.dp)
+                .padding(horizontal = 8.dp)
                 .fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
+            horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End),
             verticalAlignment = Alignment.Top,
         ) {
             PlayerButton(
-                containerColor = Color.Black.copy(alpha = 0.35f),
+                modifier = Modifier.size(40.dp),
                 onClick = onSettingsClick,
             ) {
                 Icon(
-                    imageVector = Icons.Default.Settings,
+                    imageVector = Icons.Outlined.Settings,
                     contentDescription = "Player settings",
+                    modifier = Modifier.size(24.dp),
+                    tint = Color.White.copy(alpha = 0.95f),
+                )
+            }
+            PlayerButton(
+                modifier = Modifier.size(40.dp),
+                onClick = onFullscreenClick,
+            ) {
+                Icon(
+                    imageVector = if (isFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+                    contentDescription = if (isFullscreen) "Exit fullscreen" else "Fullscreen",
                     modifier = Modifier.size(24.dp),
                     tint = Color.White.copy(alpha = 0.95f),
                 )

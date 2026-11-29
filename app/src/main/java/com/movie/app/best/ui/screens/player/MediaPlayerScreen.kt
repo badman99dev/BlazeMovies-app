@@ -263,6 +263,24 @@ fun MediaPlayerScreen(
         }
     }
 
+    // Shared fullscreen toggle for the portrait top-right button and the bottom bar.
+    val isEffectivelyFullscreen = !isInline ||
+        context.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE ||
+        com.movie.app.best.util.FullscreenPlayerState.isActive
+    val goFullscreen: () -> Unit = {
+        val customFullscreen = onFullscreenClick
+        if (customFullscreen != null) {
+            customFullscreen()
+        } else {
+            val isLandscape = context.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            if (isLandscape) {
+                activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            } else {
+                activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            }
+        }
+    }
+
     CompositionLocalProvider(LocalControlsVisibilityState provides controlsVisibilityState) {
         Box {
             Box(
@@ -379,6 +397,8 @@ fun MediaPlayerScreen(
                                         overlayParent = null
                                         overlayView = OverlayViewType.SETTINGS
                                     },
+                                    onFullscreenClick = goFullscreen,
+                                    isFullscreen = isEffectivelyFullscreen,
                                     onBackClick = onBackClick,
                                 )
                             }
@@ -388,7 +408,7 @@ fun MediaPlayerScreen(
                                 seekGestureState.seekAmount != null -> InfoView(info = "${seekGestureState.seekAmountFormatted}\n[${seekGestureState.seekToPositionFormated}]")
                                 videoZoomAndContentScaleState.isZooming -> InfoView(info = "${(videoZoomAndContentScaleState.zoom * 100).toInt()}%")
                                 videoZoomAndContentScaleState.showContentScaleIndicator -> InfoView(info = videoZoomAndContentScaleState.videoContentScale.nameRes())
-                                controlsVisibilityState.controlsVisible -> ControlsMiddleView(player = player, isPlaying = mediaPresentationState.isPlaying)
+                                controlsVisibilityState.controlsVisible -> ControlsMiddleView(player = player, isPlaying = mediaPresentationState.isPlaying, isBuffering = mediaPresentationState.isBuffering)
                                 else -> Unit
                             }
                         },
@@ -419,18 +439,7 @@ fun MediaPlayerScreen(
                                             android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LOCKED
                                         }
                                     },
-                                    onFullscreenClick = {
-                                        if (onFullscreenClick != null) {
-                                            onFullscreenClick()
-                                        } else {
-                                            val isLandscape = context.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-                                            if (isLandscape) {
-                                                activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                                            } else {
-                                                activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-                                            }
-                                        }
-                                    },
+                                    onFullscreenClick = goFullscreen,
                                     onPlayInBackgroundClick = onPlayInBackgroundClick,
                                     onLockControlsClick = {
                                         controlsVisibilityState.showControls()
@@ -610,7 +619,12 @@ fun InfoView(
 }
 
 @Composable
-fun ControlsMiddleView(modifier: Modifier = Modifier, player: Player, isPlaying: Boolean) {
+fun ControlsMiddleView(
+    modifier: Modifier = Modifier,
+    player: Player,
+    isPlaying: Boolean,
+    isBuffering: Boolean = false,
+) {
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(40.dp, alignment = Alignment.CenterHorizontally),
@@ -619,26 +633,37 @@ fun ControlsMiddleView(modifier: Modifier = Modifier, player: Player, isPlaying:
         PlayerButton(onClick = { player.seekBack() }) {
             Icon(imageVector = Icons.Default.Replay30, contentDescription = "Rewind 30 seconds", modifier = Modifier.size(28.dp))
         }
-        PlayerButton(
+        Box(
             modifier = Modifier.size(64.dp),
-            onClick = {
-                try {
-                    if (isPlaying) {
-                        player.pause()
-                    } else {
-                        if (player.playbackState == Player.STATE_IDLE) {
-                            player.prepare()
-                        }
-                        player.play()
-                    }
-                } catch (_: Exception) {}
-            },
+            contentAlignment = Alignment.Center,
         ) {
-            PlayPauseMorphIcon(
-                isPlaying = isPlaying,
-                size = 44.dp,
-                tint = Color.White,
-            )
+            AnimatedVisibility(
+                visible = !isBuffering,
+                enter = fadeIn(),
+                exit = fadeOut(),
+            ) {
+                PlayerButton(
+                    modifier = Modifier.size(64.dp),
+                    onClick = {
+                        try {
+                            if (isPlaying) {
+                                player.pause()
+                            } else {
+                                if (player.playbackState == Player.STATE_IDLE) {
+                                    player.prepare()
+                                }
+                                player.play()
+                            }
+                        } catch (_: Exception) {}
+                    },
+                ) {
+                    PlayPauseMorphIcon(
+                        isPlaying = isPlaying,
+                        size = 44.dp,
+                        tint = Color.White,
+                    )
+                }
+            }
         }
         PlayerButton(onClick = { player.seekForward() }) {
             Icon(imageVector = Icons.Default.Forward30, contentDescription = "Forward 30 seconds", modifier = Modifier.size(28.dp))
