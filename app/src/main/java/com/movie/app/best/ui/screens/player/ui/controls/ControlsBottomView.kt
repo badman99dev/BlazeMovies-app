@@ -98,56 +98,57 @@ fun ControlsBottomView(
     val isEffectivelyFullscreen = !isInline || isLandscape || com.movie.app.best.util.FullscreenPlayerState.isActive
 
     if (isInline) {
-        Column(
+        var showPendingPosition by rememberSaveable { mutableStateOf(false) }
+        Row(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp)
-                .padding(bottom = 2.dp)
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                var showPendingPosition by rememberSaveable { mutableStateOf(false) }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .padding(bottom = 4.dp)
-                        .noRippleClickable { if (!isLive) showPendingPosition = !showPendingPosition },
-                ) {
-                    if (isLive) {
-                        LiveBadge(
-                            liveOffsetMs = mediaPresentationState.liveOffsetMs,
-                            onCatchUpToLive = {
-                                val dur = player.duration.coerceAtLeast(0L)
-                                val target = if (dur > 6000L) dur - 6000L else dur
-                                if (target > 0L) player.seekTo(target)
-                            },
-                            isSmall = true,
-                        )
-                    } else {
-                        Text(
-                            text = when (showPendingPosition) {
-                                true -> "-${mediaPresentationState.pendingPositionFormatted}"
-                                false -> "${mediaPresentationState.positionFormatted} / ${mediaPresentationState.durationFormatted}"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.85f),
-                        )
-                    }
-                }
+            if (isLive) {
+                LiveBadge(
+                    liveOffsetMs = mediaPresentationState.liveOffsetMs,
+                    onCatchUpToLive = {
+                        val dur = player.duration.coerceAtLeast(0L)
+                        val target = if (dur > 6000L) dur - 6000L else dur
+                        if (target > 0L) player.seekTo(target)
+                    },
+                    isSmall = true,
+                    showOffset = false,
+                )
+            } else {
+                Text(
+                    text = mediaPresentationState.positionFormatted,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.85f),
+                )
             }
 
+            Spacer(modifier = Modifier.width(10.dp))
+
             CustomSeekbar(
+                modifier = Modifier.weight(1f),
                 position = if (isLive) (mediaPresentationState.duration - mediaPresentationState.liveOffsetMs).toFloat().coerceAtLeast(0f) else mediaPresentationState.position.toFloat(),
                 duration = mediaPresentationState.duration.toFloat(),
                 onSeek = { onSeek(it.toLong()) },
                 onSeekEnd = { onSeekEnd() },
                 isLive = isLive,
                 barHeight = if (isLive) 12.dp else 16.dp,
-                touchHeight = if (isLive) 32.dp else 44.dp,
+                touchHeight = 32.dp,
             )
+
+            Spacer(modifier = Modifier.width(10.dp))
+
+            if (isLive) {
+                LiveOffsetText(liveOffsetMs = mediaPresentationState.liveOffsetMs, isSmall = true)
+            } else {
+                Text(
+                    text = if (showPendingPosition) "-${mediaPresentationState.pendingPositionFormatted}" else mediaPresentationState.durationFormatted,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.85f),
+                    modifier = Modifier.noRippleClickable { showPendingPosition = !showPendingPosition },
+                )
+            }
         }
     } else {
         val bottomPad = if (systemBarsPadding.calculateBottomPadding() == 0.dp) 16.dp else systemBarsPadding.calculateBottomPadding()
@@ -247,10 +248,10 @@ private fun CustomSeekbar(
     onSeekEnd: () -> Unit,
     isLive: Boolean = false,
     barHeight: Dp = if (isLive) 12.dp else 20.dp,
-    touchHeight: Dp = 40.dp,
+    touchHeight: Dp = 32.dp,
 ) {
     val primaryColor = MaterialTheme.colorScheme.primary
-    val trackHeight = 3.dp
+    val trackHeight = 4.dp
     val hasDvr = isLive && duration >= 90_000f
     val isPureLive = isLive && !hasDvr
     val canSeek = !isLive || hasDvr
@@ -304,7 +305,7 @@ private fun CustomSeekbar(
                     )
                 }
             ),
-        contentAlignment = Alignment.BottomCenter,
+        contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.fillMaxWidth().height(barHeight)) {
             if (sliderWidth <= 0f) return@Canvas
@@ -359,6 +360,7 @@ fun LiveBadge(
     onCatchUpToLive: () -> Unit,
     modifier: Modifier = Modifier,
     isSmall: Boolean = false,
+    showOffset: Boolean = true,
 ) {
     val isAtLiveEdge = liveOffsetMs <= 14_000L
     val dotSize = if (isSmall) 6.dp else 8.dp
@@ -374,7 +376,7 @@ fun LiveBadge(
             }
             .padding(horizontal = 6.dp, vertical = 2.dp)
     ) {
-        if (!isAtLiveEdge) {
+        if (showOffset && !isAtLiveEdge) {
             Text(
                 text = formatLiveOffset(liveOffsetMs),
                 style = textStyle,
@@ -397,6 +399,17 @@ fun LiveBadge(
             color = if (isAtLiveEdge) Color.White else Color.White.copy(alpha = 0.75f),
         )
     }
+}
+
+@Composable
+private fun LiveOffsetText(liveOffsetMs: Long, isSmall: Boolean = false) {
+    if (liveOffsetMs <= 14_000L) return
+    Text(
+        text = formatLiveOffset(liveOffsetMs),
+        style = if (isSmall) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodyMedium,
+        color = Color.White.copy(alpha = 0.85f),
+        fontWeight = FontWeight.Medium,
+    )
 }
 
 fun formatLiveOffset(offsetMs: Long): String {

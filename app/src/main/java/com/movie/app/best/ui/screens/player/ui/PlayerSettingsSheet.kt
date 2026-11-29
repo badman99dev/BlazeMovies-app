@@ -21,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.movie.app.best.ui.screens.player.extensions.noRippleClickable
 
@@ -79,6 +81,8 @@ private fun SettingsRow(item: PlayerSettingsItem, onClick: () -> Unit) {
             text = item.label,
             style = MaterialTheme.typography.bodyLarge,
             color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         if (!item.value.isNullOrBlank()) {
@@ -86,6 +90,10 @@ private fun SettingsRow(item: PlayerSettingsItem, onClick: () -> Unit) {
                 text = item.value,
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.55f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f),
             )
         }
         Icon(
