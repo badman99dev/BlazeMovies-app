@@ -403,9 +403,9 @@ fun LiveBadge(
 
 @Composable
 private fun LiveOffsetText(liveOffsetMs: Long, isSmall: Boolean = false) {
-    if (liveOffsetMs <= 14_000L) return
+    val text = if (liveOffsetMs <= 14_000L) "-00:00" else formatLiveOffset(liveOffsetMs)
     Text(
-        text = formatLiveOffset(liveOffsetMs),
+        text = text,
         style = if (isSmall) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodyMedium,
         color = Color.White.copy(alpha = 0.85f),
         fontWeight = FontWeight.Medium,
