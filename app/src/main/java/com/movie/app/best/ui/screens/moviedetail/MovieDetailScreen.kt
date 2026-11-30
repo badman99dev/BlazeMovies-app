@@ -403,7 +403,6 @@ private fun MovieDetailContent(
             movie       = movie,
             onBackClick = onBackClick,
             onReportClick = onReportClick,
-            onShareClick = { ShareLinks.share(context, ShareLinks.movie(movie.slug), movie.title) },
             overrideRating = displayRating,
             overrideVotes = displayVotes
         )
@@ -421,6 +420,7 @@ private fun MovieDetailContent(
                 isLiked         = uiState.isLiked,
                 hasDownloadLinks = uiState.downloadLinks.isNotEmpty(),
                 alwaysShowWatch = true,
+                youtubeId       = movie.youtubeId,
                 onPlayClick     = {
                     onWatchClick(movie.imdbId, movie.title, movie.id.toString(), movie.slug, movie.hasStream, movie.playerUrl, movie.posterUrl, movie.cast, movie.director, movie.description, uiState.fallbackGenres.joinToString(","))
                 },
@@ -428,7 +428,9 @@ private fun MovieDetailContent(
                 onMyListClick   = onToggleBookmark,
                 onLikeClick     = onToggleLike,
                 onRequestStream = onRequestStream,
-                onCommentClick  = onCommentClick
+                onCommentClick  = onCommentClick,
+                onShareClick    = { ShareLinks.share(context, ShareLinks.movie(movie.slug), movie.title) },
+                onTrailerClick  = { onTrailerClick(movie.youtubeId, movie.title, movie.imdbId) }
             )
 
             // 3. Meta info chips
@@ -473,13 +475,7 @@ private fun MovieDetailContent(
                 onViewEpisodes = { onSeriesClick(movie.slug, movie.imdbId) }
             )
 
-            // 7. Trailers row
-            TrailersRow(
-                youtubeId      = movie.youtubeId,
-                onTrailerClick = {
-                    onTrailerClick(movie.youtubeId, movie.title, movie.imdbId)
-                }
-            )
+            // 7. Trailers row → moved into DetailActionButtons (Trailer button)
 
             Divider(color = Color.White.copy(alpha = 0.07f), modifier = Modifier.padding(horizontal = 18.dp))
 

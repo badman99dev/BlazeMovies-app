@@ -8,7 +8,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -109,24 +108,6 @@ fun DetailHeroSection(
                 }
             }
 
-            // Share
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.55f)),
-                contentAlignment = Alignment.Center
-            ) {
-                IconButton(onClick = onShareClick, modifier = Modifier.size(40.dp)) {
-                    Icon(
-                        imageVector  = Icons.Default.Share,
-                        contentDescription = "Share",
-                        tint         = Color.White,
-                        modifier     = Modifier.size(20.dp)
-                    )
-                }
-            }
-
             // Report
             Box(
                 modifier = Modifier
@@ -191,9 +172,9 @@ fun DetailHeroSection(
             Text(
                 text       = movie.title,
                 color      = Color.White,
-                fontSize   = 26.sp,
+                fontSize   = 22.sp,
                 fontWeight = FontWeight.ExtraBold,
-                lineHeight = 30.sp
+                lineHeight = 26.sp
             )
 
             // Original title

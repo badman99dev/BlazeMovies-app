@@ -116,7 +116,6 @@ import com.movie.app.best.ui.screens.moviedetail.components.DetailHeroSection
 import com.movie.app.best.ui.screens.moviedetail.components.MetaChipsRow
 import com.movie.app.best.ui.screens.moviedetail.components.ExpandableDescription
 import com.movie.app.best.ui.screens.moviedetail.components.CastSection
-import com.movie.app.best.ui.screens.moviedetail.components.TrailersRow
 import com.movie.app.best.ui.screens.moviedetail.components.DownloadBottomSheetContent
 import com.movie.app.best.ui.util.CfBypassHost
 import com.movie.app.best.ui.screens.moviedetail.components.DownloadStatusChip
@@ -530,7 +529,6 @@ private fun TVShowDetailContent(
             movie = series,
             onBackClick = onBackClick,
             onReportClick = onReportClick,
-            onShareClick = { ShareLinks.share(context, ShareLinks.series(series.slug), series.title) },
             overrideRating = displayRating,
             overrideVotes = displayVotes
         )
@@ -541,6 +539,7 @@ private fun TVShowDetailContent(
             isInMyList = uiState.isBookmarked,
             isLiked = uiState.isLiked,
             isSeries = true,
+            youtubeId = series.youtubeId,
             onPlayClick = {
                 onWatchNow(series.imdbId, series.title, series.id.toString(), series.slug, selectedSeason, series.cast, series.director, series.description, uiState.fallbackGenres.joinToString(","))
             },
@@ -558,7 +557,9 @@ private fun TVShowDetailContent(
             onMyListClick = onToggleBookmark,
             onLikeClick = onToggleLike,
             onRequestStream = onRequestStream,
-            onCommentClick = onCommentClick
+            onCommentClick = onCommentClick,
+            onShareClick = { ShareLinks.share(context, ShareLinks.series(series.slug), series.title) },
+            onTrailerClick = { onTrailerClick(series.youtubeId, series.title, series.imdbId) }
         )
 
         MetaChipsRow(movie = series)
@@ -651,12 +652,7 @@ private fun TVShowDetailContent(
             }
         }
 
-        TrailersRow(
-            youtubeId = series.youtubeId,
-            onTrailerClick = {
-                onTrailerClick(series.youtubeId, series.title, series.imdbId)
-            }
-        )
+        // Trailers row → moved into DetailActionButtons (Trailer button)
 
         Spacer(modifier = Modifier.height(8.dp))
 
