@@ -16,7 +16,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,10 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -39,27 +36,9 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.movie.app.best.data.remote.StreamRequestApiResponse
+import com.movie.app.best.ui.components.AppIcons
 import com.movie.app.best.util.AppSoundHelper
 import kotlinx.coroutines.launch
-
-/**
- * YouTube-style curved "share" arrow (points right, sweeping tail).
- */
-private val YoutubeShareIcon: ImageVector by lazy {
-    val nodes = PathParser().parsePathString(
-        "M13 5.5v-2a1 1 0 0 1 1.7-.7l6.5 6.5a1 1 0 0 1 0 1.4l-6.5 6.5a1 1 0 0 1-1.7-.7v-2.2" +
-            "c-4.6.1-7.4 1.4-9.3 4.1-.5.7-1.6.4-1.6-.5C2.1 11.8 5.6 6 13 5.5z"
-    ).toNodes()
-    ImageVector.Builder(
-        name = "YoutubeShare",
-        defaultWidth = 24.dp,
-        defaultHeight = 24.dp,
-        viewportWidth = 24f,
-        viewportHeight = 24f
-    ).apply {
-        addPath(pathData = nodes, fill = SolidColor(Color.White))
-    }.build()
-}
 
 @Composable
 fun DetailActionButtons(
@@ -230,8 +209,11 @@ fun DetailActionButtons(
                 onClick = onCommentClick
             )
 
-            ShareActionButton(
+            ActionIconButton(
                 modifier = Modifier.weight(1f),
+                icon = AppIcons.Share,
+                label = "Share",
+                tint = Color.White.copy(alpha = 0.85f),
                 iconSize = iconSize,
                 labelSize = labelSize,
                 onClick = onShareClick
@@ -240,9 +222,9 @@ fun DetailActionButtons(
             if (youtubeId.isNotBlank()) {
                 ActionIconButton(
                     modifier = Modifier.weight(1f),
-                    icon = Icons.Outlined.PlayCircleOutline,
+                    icon = AppIcons.YoutubeOutline,
                     label = "Trailer",
-                    tint = Color(0xFFFF4B53),
+                    tint = Color.White.copy(alpha = 0.85f),
                     iconSize = iconSize,
                     labelSize = labelSize,
                     onClick = onTrailerClick
@@ -383,49 +365,6 @@ private fun ActionIconButton(
         Text(
             text = label,
             color = tint.copy(alpha = 0.75f),
-            fontSize = labelSize,
-            fontWeight = FontWeight.Medium
-        )
-    }
-}
-
-/**
- * YouTube-style Share button: soft rounded capsule behind a curved share arrow.
- */
-@Composable
-private fun ShareActionButton(
-    modifier: Modifier = Modifier,
-    iconSize: Dp = 23.dp,
-    labelSize: TextUnit = 9.sp,
-    onClick: () -> Unit
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier
-    ) {
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.05f))
-                    )
-                )
-                .border(width = 1.dp, color = Color.White.copy(alpha = 0.16f), shape = RoundedCornerShape(14.dp))
-                .clickable { onClick() },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = YoutubeShareIcon,
-                contentDescription = "Share",
-                tint = Color.White,
-                modifier = Modifier.size(iconSize)
-            )
-        }
-        Text(
-            text = "Share",
-            color = Color.White.copy(alpha = 0.85f),
             fontSize = labelSize,
             fontWeight = FontWeight.Medium
         )

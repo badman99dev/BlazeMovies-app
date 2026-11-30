@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.BookmarkAdded
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -81,7 +80,7 @@ fun WatchActionRow(
         )
         WatchActionButton(
             modifier = Modifier.weight(1f),
-            icon = Icons.Default.Share,
+            icon = AppIcons.Share,
             label = "Share",
             isActive = false,
             activeTint = Color.White,
