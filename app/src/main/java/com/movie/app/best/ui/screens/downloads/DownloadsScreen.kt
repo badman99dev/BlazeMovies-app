@@ -477,13 +477,6 @@ private fun UnifiedDownloadCard(
         animationSpec = infiniteRepeatable(tween(800), RepeatMode.Reverse),
         label = "pulse"
     )
-    val shimmerOffset by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1200), RepeatMode.Restart),
-        label = "shimmer"
-    )
-
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -548,21 +541,15 @@ private fun UnifiedDownloadCard(
                     )
                     Spacer(Modifier.height(6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (item.phase != UnifiedDownloadPhase.COMPLETE) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(14.dp),
-                                color = accentColor,
-                                strokeWidth = 2.dp
-                            )
-                        } else {
+                        if (item.phase == UnifiedDownloadPhase.COMPLETE) {
                             Icon(
                                 Icons.Default.CheckCircle,
                                 contentDescription = null,
                                 tint = accentColor.copy(alpha = pulseAlpha),
                                 modifier = Modifier.size(14.dp)
                             )
+                            Spacer(Modifier.width(6.dp))
                         }
-                        Spacer(Modifier.width(6.dp))
                         Text(
                             text = statusText,
                             color = accentColor,
@@ -668,7 +655,13 @@ private fun UnifiedDownloadCard(
             if (item.phase == UnifiedDownloadPhase.DOWNLOADING || item.phase == UnifiedDownloadPhase.PAUSED) {
                 Spacer(Modifier.height(10.dp))
                 LinearProgressIndicator(
-                    progress = { item.progress / 100f },
+                    progress = {
+                        if (item.totalBytes > 0) {
+                            (item.downloadedBytes.toFloat() / item.totalBytes).coerceIn(0f, 1f)
+                        } else {
+                            item.progress / 100f
+                        }
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(4.dp)

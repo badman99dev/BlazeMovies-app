@@ -49,6 +49,8 @@ data class ResolvedMirror(
 data class DownloadStatusInfo(
     val phase: DownloadPhase,
     val progress: Int = 0,
+    val downloadedBytes: Long = 0,
+    val speedBytesPerSec: Long = 0,
     val ketchId: Int = -1,
     val failureReason: String? = null
 )
@@ -327,7 +329,10 @@ class DownloadRepository @Inject constructor(
         }
 
         val id = try {
-            ketch.download(
+            // downloadSync() returns only after the row is inserted + the work is enqueued,
+            // so the status observer can never briefly see a missing (null) download and
+            // latch a wrong NONE/FAILED state.
+            ketch.downloadSync(
                 url = mirror.jackpot,
                 path = downloadPath,
                 fileName = safeFileName,
@@ -445,9 +450,16 @@ class DownloadRepository @Inject constructor(
         return ketch.observeDownloads()
     }
 
+    /**
+     * Ground-truth fetch of a single download straight from Ketch's DB. Used to reconcile a
+     * transient FAILED emission against reality (SUCCESS) before ever showing "Download Failed".
+     */
+    suspend fun getKetchDownloadModel(ketchId: Int): DownloadModel? = ketch.getDownloadModelById(ketchId)
+
     fun observeDownloadStatus(ketchId: Int): Flow<DownloadStatusInfo> {
-        return ketch.observeDownloads().map { downloads ->
-            val dl = downloads.find { it.id == ketchId }
+        // observeDownloadById is scoped to this single id — no whole-list scan and no chance
+        // of a stale/foreign id's state leaking into this download's UI.
+        return ketch.observeDownloadById(ketchId).map { dl ->
             if (dl == null) {
                 DownloadStatusInfo(phase = DownloadPhase.NONE, ketchId = ketchId)
             } else {
@@ -467,6 +479,8 @@ class DownloadRepository @Inject constructor(
                 DownloadStatusInfo(
                     phase = phase,
                     progress = dl.progress,
+                    downloadedBytes = dl.downloadedBytes,
+                    speedBytesPerSec = (dl.speedInBytePerMs * 1000).toLong(),
                     ketchId = ketchId,
                     failureReason = if (dl.status == Status.FAILED) dl.failureReason else null
                 )

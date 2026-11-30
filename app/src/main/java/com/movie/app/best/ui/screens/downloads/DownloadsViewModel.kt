@@ -111,7 +111,7 @@ class DownloadsViewModel @Inject constructor(
                         progress = dl.progress,
                         speedBytesPerSec = (dl.speedInBytePerMs * 1000).toLong(),
                         totalBytes = dl.total,
-                        downloadedBytes = (dl.progress.toLong() * dl.total) / 100,
+                        downloadedBytes = dl.downloadedBytes,
                         ketchId = dl.id,
                         filePath = meta?.filePath ?: "",
                         extractPath = meta?.extractPath,

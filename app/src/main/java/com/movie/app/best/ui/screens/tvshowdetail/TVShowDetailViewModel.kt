@@ -25,6 +25,7 @@ import com.movie.app.best.data.model.DownloadPhase
 import com.movie.app.best.data.remote.BypassConfirmEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,6 +53,17 @@ class TVShowDetailViewModel @Inject constructor(
     val uiState: StateFlow<TVShowDetailUiState> = _uiState.asStateFlow()
 
     private var qualityDeferred: CompletableDeferred<String?>? = null
+
+    // Exactly one live status collector per ViewModel. A previous download's collector is
+    // cancelled before a new one starts, so a stale/other-id emission can never clobber the
+    // current download's phase (the old "Download Failed" latch bug).
+    private var downloadStatusJob: Job? = null
+
+    override fun onCleared() {
+        downloadStatusJob?.cancel()
+        downloadStatusJob = null
+        super.onCleared()
+    }
 
     init {
         MyListRefreshState.markStale()
@@ -169,6 +181,7 @@ class TVShowDetailViewModel @Inject constructor(
                 it.copy(
                     downloadLoadingLinkId = linkId,
                     downloadError = null,
+                    downloadFailureReason = null,
                     downloadPhase = DownloadPhase.NONE,
                     downloadTitle = title,
                     downloadLogs = it.downloadLogs + (linkId to emptyList()),
@@ -277,7 +290,7 @@ class TVShowDetailViewModel @Inject constructor(
         val slug = series?.slug ?: ""
         val posterUrl = series?.posterUrl ?: ""
         viewModelScope.launch {
-            _uiState.update { it.copy(downloadPhase = DownloadPhase.INITIALIZING, expandedLinkId = null, downloadTitle = title, downloadIsZip = mirror.isZip) }
+            _uiState.update { it.copy(downloadPhase = DownloadPhase.INITIALIZING, expandedLinkId = null, downloadTitle = title, downloadIsZip = mirror.isZip, downloadFailureReason = null, downloadError = null) }
             val ketchId = downloadRepository.startDownloadWithMetadata(
                 mirror, slug, posterUrl, title, "series", episodeId, episodeLabel, movieId = series?.id ?: 0
             )
@@ -298,7 +311,8 @@ class TVShowDetailViewModel @Inject constructor(
     }
 
     private fun observeDownloadStatus(ketchId: Int, metaKey: String) {
-        viewModelScope.launch {
+        downloadStatusJob?.cancel()
+        downloadStatusJob = viewModelScope.launch {
             downloadRepository.observeDownloadStatus(ketchId).collect { statusInfo ->
                 if (_uiState.value.downloadPhase == DownloadPhase.COMPLETE) return@collect
                 when (statusInfo.phase) {
@@ -362,6 +376,25 @@ class TVShowDetailViewModel @Inject constructor(
                         }
                     }
                     DownloadPhase.FAILED -> {
+                        // Ground-truth reconcile: never show "Download Failed" when Ketch
+                        // actually reports SUCCESS or the finished file already exists on disk
+                        // (transient FAILED emission / stale id).
+                        val live = try { downloadRepository.getKetchDownloadModel(ketchId) } catch (_: Exception) { null }
+                        val metaNow = downloadRepository.getMetadata(metaKey)
+                        val fileOnDisk = metaNow?.filePath?.takeIf { it.isNotBlank() }
+                            ?.let { java.io.File(it).exists() } == true
+                        if (live?.status == com.ketch.Status.SUCCESS || fileOnDisk) {
+                            _uiState.update {
+                                it.copy(
+                                    downloadPhase = DownloadPhase.COMPLETE,
+                                    downloadProgress = 100,
+                                    downloadStarted = true,
+                                    downloadFailureReason = null,
+                                    downloadError = null
+                                )
+                            }
+                            return@collect
+                        }
                         val reason = statusInfo.failureReason
                         val meta = downloadRepository.getMetadata(metaKey)
                         val url = meta?.url

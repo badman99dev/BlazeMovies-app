@@ -177,8 +177,8 @@ dependencies {
     implementation(libs.haze)
     implementation(libs.haze.materials)
     
-    // Ketch Download Manager (WorkManager-based)
-    implementation("com.github.khushpanchal:Ketch:2.0.6")
+    // Ketch Download Manager (WorkManager-based) — forked: granular downloadedBytes + speed every ~1s
+    implementation("com.github.badman99dev:Ketch:2.0.6-blaze.1")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
 
     // Zip4j - ZIP extraction with progress monitoring
