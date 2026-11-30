@@ -15,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -88,15 +87,7 @@ private fun InterestChip(
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(20.dp))
-            .background(
-                Brush.linearGradient(
-                    colorStops = arrayOf(
-                        0f    to Color(0xFF2B2B2B),
-                        0.82f to Color(0xFF6B6B6B),
-                        1f    to Color(0xFFFFFFFF)
-                    )
-                )
-            )
+            .background(Color(0xFF2B2B2B))
             .then(
                 if (onClick != null)
                     Modifier.border(1.5.dp, ChipRed, RoundedCornerShape(20.dp))
