@@ -552,7 +552,7 @@ private fun AnimatedPlayPause(player: Player, isPlaying: Boolean, isBuffering: B
         ) {
             PlayPauseMorphIcon(
                 isPlaying = isPlaying,
-                size = 44.dp,
+                size = 52.dp,
                 tint = Color.White,
             )
         }

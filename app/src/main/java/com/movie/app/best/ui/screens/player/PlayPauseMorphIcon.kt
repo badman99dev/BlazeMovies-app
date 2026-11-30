@@ -18,9 +18,10 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.min
 
 /**
- * YouTube / Material style morphing Play-to-Pause icon with soft, rounded corners.
- * Performs dual-polygon SVG path morphing between Play (▶) and Pause (⏸), and every
- * corner is rounded (curved edges) instead of the previous sharp/pointed geometry.
+ * YouTube / Material style morphing Play-to-Pause icon with rounded outer corners.
+ * Performs dual-polygon SVG path morphing between Play (▶) and Pause (⏸). The play
+ * triangle's left corners and the pause bars are rounded, while the play tip stays
+ * sharp (YouTube-style) so there is no rounded→sharp pop on the first morph frame.
  *
  * - When isPlaying is false (paused): displays Play ▶
  * - When isPlaying is true (playing): displays Pause ⏸
@@ -82,20 +83,14 @@ fun PlayPauseMorphIcon(
 private fun roundedPolygonPath(points: List<Offset>, radius: Float): Path {
     val path = Path()
 
-    // Collapse consecutive (and wrap-around) duplicate points.
-    val pts = ArrayList<Offset>(points.size)
-    for (p in points) {
-        if (pts.isEmpty() || (pts.last() - p).getDistance() > 0.01f) pts.add(p)
-    }
-    if (pts.size > 1 && (pts.first() - pts.last()).getDistance() <= 0.01f) {
-        pts.removeAt(pts.size - 1)
-    }
-
-    val n = pts.size
+    // NOTE: duplicate points are intentionally NOT collapsed. The play triangle's tip is
+    // two coincident points, which keeps the tip sharp (YouTube-style) instead of rounding
+    // it and then popping to sharp on the first morph frame.
+    val n = points.size
     if (n < 3) {
         if (n == 2) {
-            path.moveTo(pts[0].x, pts[0].y)
-            path.lineTo(pts[1].x, pts[1].y)
+            path.moveTo(points[0].x, points[0].y)
+            path.lineTo(points[1].x, points[1].y)
         }
         return path
     }
@@ -103,9 +98,9 @@ private fun roundedPolygonPath(points: List<Offset>, radius: Float): Path {
     val inset = ArrayList<Offset>(n) // point where we stop, coming into the corner
     val outset = ArrayList<Offset>(n) // point where we leave the corner
     for (i in 0 until n) {
-        val p = pts[i]
-        val prev = pts[(i - 1 + n) % n]
-        val next = pts[(i + 1) % n]
+        val p = points[i]
+        val prev = points[(i - 1 + n) % n]
+        val next = points[(i + 1) % n]
         val dPrev = (prev - p).getDistance()
         val dNext = (next - p).getDistance()
         val r = min(radius, min(dPrev, dNext) / 2f)
@@ -119,7 +114,7 @@ private fun roundedPolygonPath(points: List<Offset>, radius: Float): Path {
     for (i in 1..n) {
         val idx = i % n
         path.lineTo(inset[idx].x, inset[idx].y)
-        path.quadraticTo(pts[idx].x, pts[idx].y, outset[idx].x, outset[idx].y)
+        path.quadraticTo(points[idx].x, points[idx].y, outset[idx].x, outset[idx].y)
     }
     path.close()
     return path
