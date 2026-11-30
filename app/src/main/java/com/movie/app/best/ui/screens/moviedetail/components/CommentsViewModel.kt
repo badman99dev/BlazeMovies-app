@@ -3,6 +3,7 @@ package com.movie.app.best.ui.screens.moviedetail.components
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.movie.app.best.data.model.CommentApi
+import com.movie.app.best.data.model.CommentTarget
 import com.movie.app.best.data.model.Resource
 import com.movie.app.best.data.repository.MovieRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -33,16 +34,14 @@ class CommentsViewModel @Inject constructor(
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
 
-    private var movieId = 0
-    private var slug = ""
+    private var target: CommentTarget = CommentTarget()
     private var offset = 0
     private var started = false
 
-    fun open(movieId: Int, slug: String) {
-        if (started && this.movieId == movieId) return
+    fun open(target: CommentTarget) {
+        if (started && this.target == target) return
         started = true
-        this.movieId = movieId
-        this.slug = slug
+        this.target = target
         offset = 0
         _state.value = State(isLoading = true)
         load(reset = true)
@@ -55,7 +54,7 @@ class CommentsViewModel @Inject constructor(
     }
 
     fun retry() {
-        if (movieId <= 0) return
+        if (!target.hasIdentifier) return
         val reset = _state.value.comments.isEmpty()
         _state.update { it.copy(error = null) }
         load(reset = reset)
@@ -68,7 +67,7 @@ class CommentsViewModel @Inject constructor(
     fun post(msg: String) {
         val text = msg.trim()
         val current = _state.value
-        if (text.isEmpty() || current.isPosting || movieId <= 0) return
+        if (text.isEmpty() || current.isPosting || !target.hasIdentifier) return
         viewModelScope.launch {
             _state.update { it.copy(isPosting = true, postError = null) }
             val authHeader = try {
@@ -78,7 +77,7 @@ class CommentsViewModel @Inject constructor(
             } catch (_: Exception) {
                 ""
             }
-            when (val result = repository.postComment(authHeader, movieId, text)) {
+            when (val result = repository.postComment(authHeader, target, text)) {
                 is Resource.Success -> {
                     val posted = result.data
                     _state.update { prev ->
@@ -104,7 +103,7 @@ class CommentsViewModel @Inject constructor(
                 it.copy(isLoading = reset, isLoadingMore = !reset, error = null)
             }
             val start = if (reset) 0 else offset
-            when (val result = repository.getComments(movieId, slug, start, PAGE_SIZE)) {
+            when (val result = repository.getComments(target, start, PAGE_SIZE)) {
                 is Resource.Success -> {
                     val page = result.data
                     if (page != null) {

@@ -244,8 +244,10 @@ fun MovieDetailScreen(
 
         if (showComments && uiState.movie != null) {
             CommentsSheet(
-                movieId = uiState.movie!!.id,
-                slug = uiState.movie!!.slug,
+                target = com.movie.app.best.data.model.CommentTarget(
+                    movieId = uiState.movie!!.id,
+                    slug = uiState.movie!!.slug
+                ),
                 isLoggedIn = authState.isLoggedIn,
                 onLoginRequired = onLoginRequired,
                 onDismiss = { showComments = false },

@@ -444,6 +444,11 @@ fun AppNavigation(
                 },
                 onInterestClick = { interestId, name ->
                     navController.navigate(Screen.Interests.createRoute(interestId, name))
+                },
+                onLoginRequired = {
+                    navController.navigate(Screen.Login.route) {
+                        launchSingleTop = true
+                    }
                 }
             )
         }

@@ -97,9 +97,15 @@ import com.movie.app.best.BuildConfig
 import com.movie.app.best.data.debug.DebugInterceptor
 import com.movie.app.best.data.debug.Zee5False404Interceptor
 import com.movie.app.best.data.model.CrewPerson
+import com.movie.app.best.data.model.CommentTarget
 import com.movie.app.best.ui.components.GlassBadge
 import com.movie.app.best.ui.components.CollapsibleCrewRow
 import com.movie.app.best.ui.components.InterestsGenreSection
+import com.movie.app.best.ui.components.LoginRequiredDialog
+import com.movie.app.best.ui.components.WatchActionRow
+import com.movie.app.best.ui.screens.auth.AuthViewModel
+import com.movie.app.best.ui.screens.moviedetail.components.CommentsSheet
+import com.movie.app.best.ui.screens.moviedetail.components.CommentsViewModel
 import com.movie.app.best.ui.screens.player.MediaPlayerScreen
 import com.movie.app.best.ui.screens.player.PlayerFactory
 import com.movie.app.best.ui.screens.player.ServerScanOverlay
@@ -110,6 +116,7 @@ import com.movie.app.best.ui.theme.AppRed
 import com.movie.app.best.ui.theme.SecondaryText
 import com.movie.app.best.util.FullscreenPlayerState
 import com.movie.app.best.util.ImmersiveMode
+import com.movie.app.best.util.ShareLinks
 import okhttp3.OkHttpClient
 
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -120,12 +127,21 @@ fun SeriesWatchScreen(
     onBackClick: () -> Unit,
     onCelebClick: (String, String) -> Unit = { _, _ -> },
     onInterestClick: (String, String) -> Unit = { _, _ -> },
+    onLoginRequired: () -> Unit = {},
     viewModel: SeriesWatchViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
     val activity = context as? android.app.Activity
     val lifecycleOwner = LocalLifecycleOwner.current
+    val authViewModel: AuthViewModel = hiltViewModel()
+    val authState by authViewModel.uiState.collectAsState()
+    val commentsViewModel: CommentsViewModel = hiltViewModel()
+    var showLoginDialog by remember { mutableStateOf(false) }
+    var showComments by remember { mutableStateOf(false) }
+    val gate: (() -> Unit) -> Unit = { action ->
+        if (authState.isLoggedIn) action() else showLoginDialog = true
+    }
 
     // Write to History once playback actually starts (retried when title/episode details arrive).
     LaunchedEffect(state.currentM3u8, state.titleDetails, state.currentEpisode) {
@@ -610,6 +626,15 @@ fun SeriesWatchScreen(
                         }
                     }
 
+                    WatchActionRow(
+                        isLiked = state.isLiked,
+                        isInMyList = state.isBookmarked,
+                        onLikeClick = { gate { viewModel.toggleLike() } },
+                        onMyListClick = { gate { viewModel.toggleBookmark() } },
+                        onShareClick = { ShareLinks.share(context, ShareLinks.series(viewModel.contentSlug), viewModel.seriesTitle) },
+                        onCommentClick = { gate { showComments = true } }
+                    )
+
                     Spacer(modifier = Modifier.height(12.dp))
 
                     val description = state.currentEpisode?.plot?.takeIf { it.isNotBlank() }
@@ -774,5 +799,31 @@ fun SeriesWatchScreen(
                 }
             }
         }
+    }
+
+    if (showComments) {
+        CommentsSheet(
+            target = CommentTarget(
+                slug = viewModel.contentSlug,
+                imdbId = viewModel.contentImdbId,
+                isSeries = true,
+                season = state.currentEpisode?.seasonNo ?: 0,
+                episode = state.currentEpisode?.episodeNo ?: 0
+            ),
+            isLoggedIn = authState.isLoggedIn,
+            onLoginRequired = onLoginRequired,
+            onDismiss = { showComments = false },
+            viewModel = commentsViewModel
+        )
+    }
+
+    if (showLoginDialog) {
+        LoginRequiredDialog(
+            onLoginClick = {
+                showLoginDialog = false
+                onLoginRequired()
+            },
+            onDismiss = { showLoginDialog = false }
+        )
     }
 }

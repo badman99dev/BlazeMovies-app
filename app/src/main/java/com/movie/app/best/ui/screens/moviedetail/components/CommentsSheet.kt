@@ -52,6 +52,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.movie.app.best.data.model.CommentApi
+import com.movie.app.best.data.model.CommentTarget
 import com.movie.app.best.ui.components.LoginRequiredDialog
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -67,8 +68,7 @@ private const val MAX_COMMENT_INPUT = 500
 
 @Composable
 fun CommentsSheet(
-    movieId: Int,
-    slug: String,
+    target: CommentTarget,
     isLoggedIn: Boolean,
     onLoginRequired: () -> Unit,
     onDismiss: () -> Unit,
@@ -82,7 +82,7 @@ fun CommentsSheet(
     var expanded by remember { mutableStateOf(false) }
     var showLogin by remember { mutableStateOf(false) }
 
-    LaunchedEffect(movieId, slug) { viewModel.open(movieId, slug) }
+    LaunchedEffect(target) { viewModel.open(target) }
 
     LaunchedEffect(listState) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }

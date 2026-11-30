@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.movie.app.best.data.model.BookmarkItem
+import com.movie.app.best.data.model.LikeItem
 import com.movie.app.best.data.model.CrewPerson
 import com.movie.app.best.data.model.FirebaseHistoryItem
 import com.movie.app.best.data.model.ImdbCertificatesResponse
@@ -69,6 +70,8 @@ class MovieWatchViewModel @Inject constructor(
     val backendGenres: String = savedStateHandle["genres"] ?: ""
     val title: String get() = movieTitle
     val contentSlug: String get() = slug
+    val contentImdbId: String get() = imdbId
+    val contentMovieId: String get() = movieId
 
     private var historyRecorded = false
 
@@ -208,6 +211,7 @@ class MovieWatchViewModel @Inject constructor(
 
             loadSimilarMovies(imdbId)
             checkBookmarkStatus()
+            checkLikeStatus()
 
             if (needsImdb) {
                 val titleDetails = withTimeoutOrNull(4000) { titleDetailsDeferred.await() }
@@ -496,6 +500,33 @@ class MovieWatchViewModel @Inject constructor(
         }
     }
 
+    fun toggleLike() {
+        viewModelScope.launch {
+            val currentlyLiked = _state.value.isLiked
+            if (currentlyLiked) {
+                firebaseRepository.removeLike(slug)
+            } else {
+                firebaseRepository.addLike(
+                    LikeItem(
+                        slug = slug,
+                        title = movieTitle,
+                        posterUrl = posterUrl,
+                        isSeries = false
+                    )
+                )
+            }
+            _state.update { it.copy(isLiked = !currentlyLiked) }
+            MyListRefreshState.markStale()
+        }
+    }
+
+    private fun checkLikeStatus() {
+        viewModelScope.launch {
+            val liked = firebaseRepository.isLiked(slug)
+            _state.update { it.copy(isLiked = liked) }
+        }
+    }
+
     /**
      * Mirror the detail screen: record this title in history the first time it plays.
      * Keyed by [slug] (the IMDb id for a deep-linked watch), so an IMDb-keyed entry
@@ -622,6 +653,7 @@ data class MovieWatchState(
     val showStreamRequestResult: Boolean = false,
     val streamRequestError: String? = null,
     val isBookmarked: Boolean = false,
+    val isLiked: Boolean = false,
     val backendCast: String = "",
     val backendDirector: String = "",
     val backendDescription: String = "",

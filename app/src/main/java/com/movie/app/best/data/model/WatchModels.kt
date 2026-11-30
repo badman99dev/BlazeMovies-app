@@ -59,7 +59,9 @@ data class ExtractionState(
     val backendCast: String = "",
     val backendDirector: String = "",
     val backendDescription: String = "",
-    val backendGenres: String = ""
+    val backendGenres: String = "",
+    val isBookmarked: Boolean = false,
+    val isLiked: Boolean = false
 ) {
     val mergedEpisodes: List<WatchEpisode>
         get() {

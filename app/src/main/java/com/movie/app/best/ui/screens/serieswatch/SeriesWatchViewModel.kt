@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.movie.app.best.data.model.CrewPerson
 import com.movie.app.best.data.model.ExtractionState
+import com.movie.app.best.data.model.BookmarkItem
+import com.movie.app.best.data.model.LikeItem
 import com.movie.app.best.data.model.FirebaseHistoryItem
 import com.movie.app.best.data.model.ImdbEpisode
 import com.movie.app.best.data.model.PlaybackKind
@@ -19,6 +21,7 @@ import com.movie.app.best.data.remote.SourceHubClient
 import com.movie.app.best.data.repository.SourceCacheEntry
 import com.movie.app.best.data.repository.SourceCacheStore
 import com.movie.app.best.data.repository.FirebaseRepository
+import com.movie.app.best.data.repository.MyListRefreshState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,6 +62,9 @@ class SeriesWatchViewModel @Inject constructor(
     val backendDirector: String = savedStateHandle["director"] ?: ""
     val backendDescription: String = savedStateHandle["description"] ?: ""
     val backendGenres: String = savedStateHandle["genres"] ?: ""
+    val contentSlug: String get() = slug
+    val contentImdbId: String get() = imdbId
+    val contentMovieId: String get() = movieId
 
     private var historyRecorded = false
 
@@ -80,6 +86,8 @@ class SeriesWatchViewModel @Inject constructor(
 
     init {
         loadAll()
+        checkBookmarkStatus()
+        checkLikeStatus()
     }
 
     private fun loadAll() {
@@ -570,6 +578,66 @@ class SeriesWatchViewModel @Inject constructor(
                     progressPercent = prev?.progressPercent ?: 0f
                 )
             )
+        }
+    }
+
+    fun toggleBookmark() {
+        viewModelScope.launch {
+            val currentlyBookmarked = _state.value.isBookmarked
+            if (currentlyBookmarked) {
+                firebaseRepository.removeBookmark(slug)
+            } else {
+                firebaseRepository.addBookmark(
+                    BookmarkItem(
+                        slug = slug,
+                        title = seriesTitle,
+                        posterUrl = _state.value.currentEpisode?.stillImageUrl?.takeIf { it.isNotEmpty() }
+                            ?: _state.value.titleDetails?.posterUrl?.takeIf { it.isNotEmpty() }
+                            ?: "",
+                        isSeries = true
+                    )
+                )
+            }
+            _state.update { it.copy(isBookmarked = !currentlyBookmarked) }
+            MyListRefreshState.markStale()
+        }
+    }
+
+    fun toggleLike() {
+        viewModelScope.launch {
+            val currentlyLiked = _state.value.isLiked
+            if (currentlyLiked) {
+                firebaseRepository.removeLike(slug)
+            } else {
+                firebaseRepository.addLike(
+                    LikeItem(
+                        slug = slug,
+                        title = seriesTitle,
+                        posterUrl = _state.value.currentEpisode?.stillImageUrl?.takeIf { it.isNotEmpty() }
+                            ?: _state.value.titleDetails?.posterUrl?.takeIf { it.isNotEmpty() }
+                            ?: "",
+                        isSeries = true
+                    )
+                )
+            }
+            _state.update { it.copy(isLiked = !currentlyLiked) }
+            MyListRefreshState.markStale()
+        }
+    }
+
+    private fun checkBookmarkStatus() {
+        if (slug.isBlank()) return
+        viewModelScope.launch {
+            val bookmarked = firebaseRepository.isBookmarked(slug)
+            _state.update { it.copy(isBookmarked = bookmarked) }
+        }
+    }
+
+    private fun checkLikeStatus() {
+        if (slug.isBlank()) return
+        viewModelScope.launch {
+            val liked = firebaseRepository.isLiked(slug)
+            _state.update { it.copy(isLiked = liked) }
         }
     }
 

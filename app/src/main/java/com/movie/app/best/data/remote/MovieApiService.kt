@@ -74,8 +74,13 @@ interface MovieApiService {
 
     @GET("comment")
     suspend fun getComments(
-        @Query("movie_id") movieId: Int,
+        @Query("movie_id") movieId: Int = 0,
         @Query("slug") slug: String? = null,
+        @Query("imdb_id") imdbId: String? = null,
+        @Query("is_series") isSeries: Boolean? = null,
+        @Query("season") season: Int? = null,
+        @Query("episode") episode: Int? = null,
+        @Query("episode_imdb") episodeImdb: String? = null,
         @Query("offset") offset: Int = 0,
         @Query("limit") limit: Int = 20
     ): ApiResponse<com.movie.app.best.data.model.CommentsPage>
@@ -84,8 +89,13 @@ interface MovieApiService {
     @FormUrlEncoded
     suspend fun postComment(
         @Header("X-Auth-Token") authHeader: String,
-        @Field("movie_id") movieId: Int,
-        @Field("msg") msg: String
+        @Field("msg") msg: String,
+        @Field("movie_id") movieId: Int = 0,
+        @Field("slug") slug: String = "",
+        @Field("imdb_id") imdbId: String = "",
+        @Field("season") season: Int = 0,
+        @Field("episode") episode: Int = 0,
+        @Field("episode_imdb") episodeImdb: String = ""
     ): ApiResponse<com.movie.app.best.data.model.CommentApi>
 
     @POST("stream-request")

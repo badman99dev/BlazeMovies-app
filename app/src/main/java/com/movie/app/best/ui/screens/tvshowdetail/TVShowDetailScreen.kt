@@ -374,8 +374,11 @@ fun TVShowDetailScreen(
 
         if (showComments && uiState.series != null) {
             CommentsSheet(
-                movieId = uiState.series!!.id,
-                slug = uiState.series!!.slug,
+                target = com.movie.app.best.data.model.CommentTarget(
+                    movieId = uiState.series!!.id,
+                    slug = uiState.series!!.slug,
+                    isSeries = true
+                ),
                 isLoggedIn = authState.isLoggedIn,
                 onLoginRequired = onLoginRequired,
                 onDismiss = { showComments = false },

@@ -134,12 +134,36 @@ data class CommentApi(
 
 data class CommentsPage(
     @SerializedName("movie_id") val movieId: Int = 0,
+    @SerializedName("section_id") val sectionId: Long = 0,
+    val scope: String = "",
+    @SerializedName("imdb_id") val imdbId: String = "",
+    val season: Int = 0,
+    val episode: Int = 0,
     val comments: List<CommentApi> = emptyList(),
     @SerializedName("has_more") val hasMore: Boolean = false,
     val total: Int = 0,
     val offset: Int = 0,
     val limit: Int = 20
 )
+
+/**
+ * A comment target: the client sends only the identifiers it actually knows.
+ * A stable comment *section* is resolved server-side from any one of them
+ * (slug OR imdb) and unifies every slug/version of the same title. For series
+ * the scope narrows by season / episode.
+ */
+data class CommentTarget(
+    val movieId: Int = 0,
+    val slug: String = "",
+    val imdbId: String = "",
+    val isSeries: Boolean = false,
+    val season: Int = 0,
+    val episode: Int = 0,
+    val episodeImdb: String = ""
+) {
+    val hasIdentifier: Boolean
+        get() = movieId > 0 || slug.isNotBlank() || imdbId.isNotBlank()
+}
 
 @Parcelize
 data class Episode(

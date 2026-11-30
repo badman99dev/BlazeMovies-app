@@ -202,16 +202,42 @@ class MovieRepository @Inject constructor(
         }
     }
 
-    suspend fun postComment(authHeader: String, movieId: Int, msg: String): Resource<com.movie.app.best.data.model.CommentApi> =
-        safeApiCall { apiService.postComment(authHeader, movieId, msg) }
+    suspend fun postComment(
+        authHeader: String,
+        target: com.movie.app.best.data.model.CommentTarget,
+        msg: String
+    ): Resource<com.movie.app.best.data.model.CommentApi> =
+        safeApiCall {
+            apiService.postComment(
+                authHeader = authHeader,
+                msg = msg,
+                movieId = target.movieId,
+                slug = target.slug,
+                imdbId = target.imdbId,
+                season = target.season,
+                episode = target.episode,
+                episodeImdb = target.episodeImdb
+            )
+        }
 
     suspend fun getComments(
-        movieId: Int,
-        slug: String = "",
+        target: com.movie.app.best.data.model.CommentTarget,
         offset: Int = 0,
         limit: Int = 20
     ): Resource<com.movie.app.best.data.model.CommentsPage> =
-        safeApiCall { apiService.getComments(movieId, slug.ifBlank { null }, offset, limit) }
+        safeApiCall {
+            apiService.getComments(
+                movieId = target.movieId,
+                slug = target.slug.ifBlank { null },
+                imdbId = target.imdbId.ifBlank { null },
+                isSeries = target.isSeries.takeIf { it },
+                season = target.season.takeIf { it > 0 },
+                episode = target.episode.takeIf { it > 0 },
+                episodeImdb = target.episodeImdb.ifBlank { null },
+                offset = offset,
+                limit = limit
+            )
+        }
 
     suspend fun submitStreamRequest(authHeader: String, slug: String): com.movie.app.best.data.remote.StreamRequestApiResponse {
         val response = apiService.postStreamRequest(authHeader, mapOf("slug" to slug))

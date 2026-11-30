@@ -104,11 +104,15 @@ import com.movie.app.best.data.debug.DebugInterceptor
 import com.movie.app.best.data.debug.Zee5False404Interceptor
 import com.movie.app.best.data.repository.FirebaseRepository
 import com.movie.app.best.data.model.CrewPerson
+import com.movie.app.best.data.model.CommentTarget
 import com.movie.app.best.ui.components.GlassBadge
 import com.movie.app.best.ui.components.CollapsibleCrewRow
 import com.movie.app.best.ui.components.InterestsGenreSection
 import com.movie.app.best.ui.components.LoginRequiredDialog
+import com.movie.app.best.ui.components.WatchActionRow
 import com.movie.app.best.ui.screens.auth.AuthViewModel
+import com.movie.app.best.ui.screens.moviedetail.components.CommentsSheet
+import com.movie.app.best.ui.screens.moviedetail.components.CommentsViewModel
 import com.movie.app.best.ui.screens.moviedetail.components.FindingSimilarSection
 import com.movie.app.best.ui.screens.moviedetail.components.MoreLikeThisSection
 import com.movie.app.best.ui.screens.moviedetail.components.StreamRequestResultModal
@@ -121,6 +125,7 @@ import com.movie.app.best.ui.theme.AppRed
 import com.movie.app.best.ui.theme.SecondaryText
 import com.movie.app.best.util.FullscreenPlayerState
 import com.movie.app.best.util.ImmersiveMode
+import com.movie.app.best.util.ShareLinks
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
@@ -141,7 +146,9 @@ fun MovieWatchScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val authViewModel: AuthViewModel = hiltViewModel()
     val authState by authViewModel.uiState.collectAsState()
+    val commentsViewModel: CommentsViewModel = hiltViewModel()
     var showLoginDialog by remember { mutableStateOf(false) }
+    var showComments by remember { mutableStateOf(false) }
     var lastTap by remember { mutableStateOf(Offset.Unspecified) }
     var rootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val gate: (() -> Unit) -> Unit = { action ->
@@ -748,6 +755,15 @@ fun MovieWatchScreen(
                         GlassBadge(text = "HD", tint = Color.White)
                     }
 
+                    WatchActionRow(
+                        isLiked = state.isLiked,
+                        isInMyList = state.isBookmarked,
+                        onLikeClick = { gate { viewModel.toggleLike() } },
+                        onMyListClick = { gate { viewModel.toggleBookmark() } },
+                        onShareClick = { ShareLinks.share(context, ShareLinks.movie(slug), title) },
+                        onCommentClick = { gate { showComments = true } }
+                    )
+
                     Spacer(modifier = Modifier.height(12.dp))
 
                     val description = state.titleDetails?.plot?.takeIf { it.isNotBlank() }
@@ -816,6 +832,20 @@ fun MovieWatchScreen(
                 Spacer(modifier = Modifier.height(80.dp))
             }
         }
+    }
+
+    if (showComments) {
+        CommentsSheet(
+            target = CommentTarget(
+                slug = viewModel.contentSlug,
+                imdbId = viewModel.contentImdbId,
+                isSeries = false
+            ),
+            isLoggedIn = authState.isLoggedIn,
+            onLoginRequired = onLoginRequired,
+            onDismiss = { showComments = false },
+            viewModel = commentsViewModel
+        )
     }
 
     // Stream request overlays
