@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Article
@@ -251,28 +252,41 @@ fun DownloadBottomSheetContent(
                                 .padding(horizontal = 16.dp)
                                 .animateContentSize()
                         ) {
-                            downloadLinks.forEachIndexed { index, link ->
-                                QualityOptionRow(
-                                    link = link,
-                                    selected = selectedLinkId == link.id,
-                                    isLoading = downloadLoadingLinkId == link.id,
-                                    logs = downloadLogs[link.id] ?: emptyList(),
-                                    logsExpanded = logsOpenLinkId == link.id,
-                                    onToggleLogs = {
-                                        logsOpenLinkId = if (logsOpenLinkId == link.id) null else link.id
-                                    },
-                                    onSelect = { selectedLinkId = link.id }
-                                )
-                                if (index != downloadLinks.lastIndex) {
-                                    Spacer(Modifier.height(4.dp))
+                            // Bounded + scrollable quality list: expanding resolver logs
+                            // scrolls inside here instead of pushing the action bar off
+                            // the sheet / under the nav bar.
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 320.dp)
+                                    .verticalScroll(rememberScrollState())
+                            ) {
+                                downloadLinks.forEachIndexed { index, link ->
+                                    QualityOptionRow(
+                                        link = link,
+                                        selected = selectedLinkId == link.id,
+                                        isLoading = downloadLoadingLinkId == link.id,
+                                        logs = downloadLogs[link.id] ?: emptyList(),
+                                        logsExpanded = logsOpenLinkId == link.id,
+                                        onToggleLogs = {
+                                            logsOpenLinkId = if (logsOpenLinkId == link.id) null else link.id
+                                        },
+                                        onSelect = { selectedLinkId = link.id }
+                                    )
+                                    if (index != downloadLinks.lastIndex) {
+                                        Spacer(Modifier.height(4.dp))
+                                    }
                                 }
                             }
 
-                            Spacer(Modifier.height(16.dp))
+                            Spacer(Modifier.height(12.dp))
 
-                            // Bottom action bar — Cancel + 3D puffy red Download
+                            // Bottom action bar — pinned outside the scroll area so it
+                            // always stays in place, above the system nav bar.
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .navigationBarsPadding(),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 val selectedLink = downloadLinks.firstOrNull { it.id == selectedLinkId }

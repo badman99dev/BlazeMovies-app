@@ -26,7 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -74,6 +73,43 @@ data class ExtractedEpisode(
     val size: Long
 )
 
+/** Human-friendly title: drop the extension, turn `_`/`.` into spaces, collapse gaps. */
+fun ExtractedEpisode.beautifiedTitle(): String =
+    fileName.substringBeforeLast('.', fileName)
+        .replace('_', ' ')
+        .replace('.', ' ')
+        .replace(Regex("\\s+"), " ")
+        .trim()
+
+private fun ExtractedEpisode.titleTokens(): List<String> =
+    beautifiedTitle().split(' ').filter { it.isNotBlank() }
+
+/**
+ * Longest common token prefix across every episode title — compared from the start
+ * only and stopping at the first mismatch. Returns empty when nothing meaningful is
+ * shared (single episode, first token already differs, or all titles identical).
+ */
+private fun commonTitlePrefix(episodes: List<ExtractedEpisode>): List<String> {
+    val lists = episodes.map { it.titleTokens() }
+    val first = lists.firstOrNull() ?: return emptyList()
+    val prefix = mutableListOf<String>()
+    for (i in first.indices) {
+        val token = first[i]
+        if (lists.all { it.size > i && it[i].equals(token, true) }) prefix += token else break
+    }
+    // All titles are the same → the whole title would become the heading and leave
+    // empty rows, so treat it as "no separate heading".
+    return if (lists.all { it.size == prefix.size }) emptyList() else prefix
+}
+
+/** Episode title with the shared heading (common prefix) stripped from the start. */
+private fun ExtractedEpisode.displayTitle(prefix: List<String>): String {
+    val tokens = titleTokens()
+    val remainder = if (prefix.isEmpty()) tokens else tokens.drop(prefix.size.coerceAtMost(tokens.size))
+    val out = remainder.joinToString(" ")
+    return out.ifBlank { tokens.joinToString(" ") }
+}
+
 fun scanExtractedVideos(extractPath: String): List<ExtractedEpisode> {
     val dir = File(extractPath)
     if (!dir.exists() || !dir.isDirectory) return emptyList()
@@ -102,6 +138,10 @@ fun ExtractedSeriesScreen(
     val activity = context as? android.app.Activity
     val lifecycleOwner = LocalLifecycleOwner.current
     val episodes = remember(extractPath) { scanExtractedVideos(extractPath) }
+    val commonPrefixTokens = remember(episodes) { commonTitlePrefix(episodes) }
+    val headingTitle = remember(commonPrefixTokens) {
+        if (commonPrefixTokens.isEmpty()) "Extracted Episodes" else commonPrefixTokens.joinToString(" ")
+    }
 
     var currentEpisode by remember { mutableStateOf<ExtractedEpisode?>(null) }
     var engine by remember { mutableStateOf<Player?>(null) }
@@ -239,7 +279,7 @@ fun ExtractedSeriesScreen(
                 onPlayInBackgroundClick = {},
                 onFullscreenClick = { exitFullscreen() },
                 isInline = false,
-                title = currentEpisode?.fileName ?: "",
+                title = currentEpisode?.let { it.displayTitle(commonPrefixTokens) } ?: "",
                 decoderMode = decoderMode,
                 onDecoderModeSelected = { mode ->
                     if (mode != decoderMode) {
@@ -287,7 +327,7 @@ fun ExtractedSeriesScreen(
                     onPlayInBackgroundClick = {},
                     onFullscreenClick = { enterFullscreen() },
                     isInline = true,
-                    title = currentEpisode?.fileName ?: "",
+                    title = currentEpisode?.let { it.displayTitle(commonPrefixTokens) } ?: "",
                     decoderMode = decoderMode,
                     onDecoderModeSelected = { mode ->
                         if (mode != decoderMode) {
@@ -358,10 +398,12 @@ fun ExtractedSeriesScreen(
                 )
             }
             Text(
-                text = "Extracted Episodes",
+                text = headingTitle,
                 color = Color.White,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
             if (episodes.isNotEmpty()) {
@@ -393,6 +435,7 @@ fun ExtractedSeriesScreen(
                 items(episodes, key = { it.filePath }) { episode ->
                     ExtractedEpisodeItem(
                         episode = episode,
+                        title = episode.displayTitle(commonPrefixTokens),
                         posterPath = posterPath,
                         isPlaying = currentEpisode?.filePath == episode.filePath,
                         onPlay = { currentEpisode = episode }
@@ -407,6 +450,7 @@ fun ExtractedSeriesScreen(
 @Composable
 private fun ExtractedEpisodeItem(
     episode: ExtractedEpisode,
+    title: String,
     posterPath: String,
     isPlaying: Boolean,
     onPlay: () -> Unit
@@ -441,18 +485,27 @@ private fun ExtractedEpisodeItem(
                     .background(AppRed.copy(alpha = 0.8f)),
                 contentAlignment = Alignment.Center
             ) {
-                if (isPlaying) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
+                Icon(
+                    Icons.Default.PlayArrow,
+                    contentDescription = "Play",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            if (isPlaying) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(4.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(AppRed)
+                        .padding(horizontal = 5.dp, vertical = 1.dp)
+                ) {
+                    Text(
+                        "NOW PLAYING",
                         color = Color.White,
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Icon(
-                        Icons.Default.PlayArrow,
-                        contentDescription = "Play",
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp)
+                        fontSize = 7.sp,
+                        fontWeight = FontWeight.Black
                     )
                 }
             }
@@ -462,7 +515,7 @@ private fun ExtractedEpisodeItem(
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = episode.fileName,
+                text = title,
                 color = Color.White,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -474,15 +527,6 @@ private fun ExtractedEpisodeItem(
                 text = formatFileSize(episode.size),
                 color = SecondaryText,
                 fontSize = 12.sp
-            )
-        }
-
-        if (isPlaying) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(AppRed)
             )
         }
     }
