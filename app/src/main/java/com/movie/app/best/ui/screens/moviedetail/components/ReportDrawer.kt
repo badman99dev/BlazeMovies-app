@@ -1,6 +1,7 @@
 package com.movie.app.best.ui.screens.moviedetail.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,12 +13,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -25,6 +30,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,7 +40,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -87,10 +96,15 @@ fun ReportDrawer(
 
     val isCurrentlyFlagged = currentModeration?.hasAnyFlag == true
 
-    val reportTypes = if (isCurrentlyFlagged) {
-        listOf("sexual" to "🚫 Sexual / Inappropriate", "objection" to "✏️ Object to the moderation / Request an edit")
+    val reportOptions = if (isCurrentlyFlagged) {
+        listOf(
+            Triple("sexual", "Sexual / Inappropriate content", Icons.Outlined.Warning),
+            Triple("objection", "Object to moderation / Request an edit", Icons.Outlined.Edit)
+        )
     } else {
-        listOf("sexual" to "🚫 Sexual / Inappropriate")
+        listOf(
+            Triple("sexual", "Sexual / Inappropriate content", Icons.Outlined.Warning)
+        )
     }
 
     val isObjection = selectedType == "objection"
@@ -98,49 +112,57 @@ fun ReportDrawer(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFF1A1A1A), RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF15151B), Color(0xFF0F0F14), Color(0xFF0D0D11))
+                ),
+                RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+            )
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(24.dp)
+                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 28.dp)
         ) {
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
-                    .width(40.dp)
+                    .width(38.dp)
                     .height(4.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(Color.White.copy(alpha = 0.3f))
+                    .background(Color.White.copy(alpha = 0.20f))
             )
 
-            Spacer(Modifier.height(16.dp))
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.Flag,
-                    contentDescription = null,
-                    tint = Color(0xFFFF5252),
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    text = "Report Content",
-                    color = Color.White,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(20.dp))
 
             Text(
-                text = "Select the type of inappropriate content",
-                color = Color.White.copy(alpha = 0.5f),
-                fontSize = 13.sp
+                text          = "REPORT",
+                color         = Color(0xFFE50914).copy(alpha = 0.85f),
+                fontSize      = 10.sp,
+                fontWeight    = FontWeight.Bold,
+                letterSpacing = 2.sp
             )
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(6.dp))
+
+            Text(
+                text          = "What's wrong with this title?",
+                color         = Color(0xFFF5F5F7),
+                fontSize      = 20.sp,
+                fontWeight    = FontWeight.Bold,
+                letterSpacing = (-0.2).sp
+            )
+
+            Spacer(Modifier.height(5.dp))
+
+            Text(
+                text      = "Your report helps keep BlazeMovies safe. It's anonymous.",
+                color     = Color.White.copy(alpha = 0.46f),
+                fontSize  = 12.5.sp,
+                lineHeight = 17.sp
+            )
+
+            Spacer(Modifier.height(20.dp))
 
             if (isModerator) {
                 Card(
@@ -186,97 +208,103 @@ fun ReportDrawer(
                 Spacer(Modifier.height(12.dp))
             }
 
-            reportTypes.forEach { (type, label) ->
-                val isSelected = selectedType == type
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .clickable { selectedType = type },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (isSelected) Color(0xFFE50914).copy(alpha = 0.2f) else Color(0xFF2A2A2A)
-                    ),
-                    border = if (isSelected) androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE50914)) else null
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (isSelected) {
-                            Icon(
-                                imageVector = Icons.Default.CheckCircle,
-                                contentDescription = null,
-                                tint = Color(0xFFE50914),
-                                modifier = Modifier.size(20.dp)
-                            )
-                        } else {
-                            Box(modifier = Modifier.size(20.dp))
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = label,
-                            color = if (isSelected) Color.White else Color.White.copy(alpha = 0.7f),
-                            fontSize = 15.sp,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
-                        )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xFF17171D))
+                    .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(16.dp))
+            ) {
+                reportOptions.forEachIndexed { index, (type, label, icon) ->
+                    if (index > 0) {
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.07f))
                     }
+                    ReportOptionRow(
+                        label    = label,
+                        icon     = icon,
+                        selected = selectedType == type,
+                        onClick  = { selectedType = type }
+                    )
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
 
             OutlinedTextField(
                 value = reason,
                 onValueChange = { reason = it },
-                label = { 
+                placeholder = {
                     Text(
-                        if (isObjection) "Explain your objection (required)" else "Reason (optional)", 
-                        color = Color.White.copy(alpha = 0.5f)
-                    ) 
+                        if (isObjection) "Explain your objection (required)" else "Add details (optional)",
+                        color = Color.White.copy(alpha = 0.34f),
+                        fontSize = 13.5.sp
+                    )
                 },
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 2,
                 maxLines = 4,
-                shape = RoundedCornerShape(12.dp),
-                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White)
+                shape = RoundedCornerShape(16.dp),
+                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Color(0xFF17171D),
+                    unfocusedContainerColor = Color(0xFF17171D),
+                    focusedBorderColor = Color(0xFFE50914).copy(alpha = 0.7f),
+                    unfocusedBorderColor = Color.White.copy(alpha = 0.07f),
+                    cursorColor = Color(0xFFE50914)
+                )
             )
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(20.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(11.dp)
             ) {
-                Button(
-                    onClick = onDismiss,
-                    enabled = !isSubmitting,
-                    modifier = Modifier.weight(1f).height(48.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A2A))
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(52.dp)
+                        .clip(RoundedCornerShape(15.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(15.dp))
+                        .clickable(enabled = !isSubmitting) { onDismiss() },
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text("Cancel", color = Color.White.copy(alpha = 0.7f), fontWeight = FontWeight.Medium)
+                    Text(
+                        "Cancel",
+                        color = Color.White.copy(alpha = 0.72f),
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 14.5.sp
+                    )
                 }
 
-                Button(
-                    onClick = {
-                        if (selectedType.isNotEmpty() && (!isObjection || reason.isNotBlank())) {
-                            onSubmit(movieId, selectedType, reason)
-                        }
-                    },
-                    interactionSource = submitInteraction,
-                    enabled = !isSubmitting && selectedType.isNotEmpty() && (!isObjection || reason.isNotBlank()),
+                val canSubmit = !isSubmitting && selectedType.isNotEmpty() && (!isObjection || reason.isNotBlank())
+                Box(
                     modifier = Modifier
                         .weight(1.5f)
-                        .height(48.dp)
-                        .graphicsLayer { scaleX = submitScale; scaleY = submitScale },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFE50914),
-                        disabledContainerColor = Color(0xFFE50914).copy(alpha = 0.3f)
-                    )
+                        .height(52.dp)
+                        .graphicsLayer { scaleX = submitScale; scaleY = submitScale }
+                        .clip(RoundedCornerShape(15.dp))
+                        .background(
+                            if (canSubmit)
+                                Brush.verticalGradient(listOf(Color(0xFFF00A15), Color(0xFFC20812)))
+                            else
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color(0xFFE50914).copy(alpha = 0.30f),
+                                        Color(0xFFE50914).copy(alpha = 0.30f)
+                                    )
+                                )
+                        )
+                        .clickable(
+                            enabled            = canSubmit,
+                            interactionSource  = submitInteraction,
+                            indication         = null
+                        ) {
+                            if (selectedType.isNotEmpty() && (!isObjection || reason.isNotBlank())) {
+                                onSubmit(movieId, selectedType, reason)
+                            }
+                        },
+                    contentAlignment = Alignment.Center
                 ) {
                     if (isSubmitting) {
                         CircularProgressIndicator(
@@ -285,14 +313,18 @@ fun ReportDrawer(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("Submitting...", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text("Submitting...", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
                     } else {
-                        Icon(Icons.Default.Flag, null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            if (isObjection) "Submit Objection" else "Submit Report",
-                            fontWeight = FontWeight.Bold, fontSize = 15.sp
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Flag, null, modifier = Modifier.size(17.dp), tint = Color.White)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                if (isObjection) "Submit Objection" else "Submit Report",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.5.sp
+                            )
+                        }
                     }
                 }
             }
@@ -328,7 +360,7 @@ fun ReportDrawer(
                     } else {
                         Icon(Icons.Default.Bolt, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("⚡ Instant Check (mod) — AI + instant verdict", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text("Instant Check (mod) — AI + instant verdict", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     }
                 }
                 Text(
@@ -336,6 +368,59 @@ fun ReportDrawer(
                     color = Color.White.copy(alpha = 0.4f),
                     fontSize = 11.sp,
                     modifier = Modifier.padding(top = 6.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReportOptionRow(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .background(if (selected) Color(0xFFE50914).copy(alpha = 0.10f) else Color.Transparent)
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (selected) Color(0xFFFF6B72) else Color.White.copy(alpha = 0.40f),
+            modifier = Modifier.size(21.dp)
+        )
+        Spacer(Modifier.width(13.dp))
+        Text(
+            text = label,
+            color = if (selected) Color.White else Color.White.copy(alpha = 0.72f),
+            fontSize = 14.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            modifier = Modifier.weight(1f)
+        )
+        Box(
+            modifier = Modifier
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(if (selected) Color(0xFFE50914) else Color.Transparent)
+                .border(
+                    1.5.dp,
+                    if (selected) Color(0xFFE50914) else Color.White.copy(alpha = 0.16f),
+                    CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(13.dp)
                 )
             }
         }
@@ -439,7 +524,7 @@ fun CustomFlagModal(
             Spacer(Modifier.height(8.dp))
 
             Text(
-                text = "💡 If you add a reason, AI can modify your decision",
+                text = "If you add a reason, AI can modify your decision",
                 color = Color(0xFFFF9800).copy(alpha = 0.7f),
                 fontSize = 12.sp
             )

@@ -127,39 +127,7 @@ fun DetailHeroSection(
             }
         }
 
-        // Quality badge (top-right below back button)
-        if (!minimal && movie.qualityLabel.isNotEmpty()) {
-            val bgColor = when {
-                movie.qualityLabel.contains("4K", ignoreCase = true) -> Color(0xFFFFD700).copy(alpha = 0.25f)
-                movie.qualityLabel.contains("UHD", ignoreCase = true) -> Color(0xFF00E5FF).copy(alpha = 0.2f)
-                movie.qualityLabel.contains("HD", ignoreCase = true) -> Color(0xFF4FC3F7).copy(alpha = 0.15f)
-                else -> Color.White.copy(alpha = 0.15f)
-            }
-            val textColor = when {
-                movie.qualityLabel.contains("4K", ignoreCase = true) -> Color(0xFFFFD700)
-                movie.qualityLabel.contains("UHD", ignoreCase = true) -> Color(0xFF00E5FF)
-                movie.qualityLabel.contains("HD", ignoreCase = true) -> Color(0xFF4FC3F7)
-                else -> Color.White
-            }
-            val borderColor = textColor.copy(alpha = 0.3f)
-
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 56.dp, end = 14.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Brush.linearGradient(colors = listOf(bgColor, Color.White.copy(alpha = 0.08f), bgColor)))
-                    .border(0.5.dp, Brush.linearGradient(colors = listOf(borderColor, Color.White.copy(alpha = 0.1f), borderColor)), RoundedCornerShape(50))
-                    .padding(horizontal = 10.dp, vertical = 5.dp)
-            ) {
-                Text(
-                    text       = movie.qualityLabel,
-                    color      = textColor,
-                    fontSize   = 11.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
+        // Quality badge moved into the bottom meta row (no top-right overlap)
 
         // ── Bottom title block ────────────────────────
         Column(
@@ -206,6 +174,28 @@ fun DetailHeroSection(
                     if (movie.runtime.isNotEmpty()) {
                         Text("  •  ", color = Color.White.copy(0.4f), fontSize = 13.sp)
                         Text(movie.runtime, color = Color.White.copy(0.75f), fontSize = 13.sp)
+                    }
+                    if (movie.qualityLabel.isNotEmpty()) {
+                        val qColor = when {
+                            movie.qualityLabel.contains("4K", ignoreCase = true) -> Color(0xFFFFD700)
+                            movie.qualityLabel.contains("UHD", ignoreCase = true) -> Color(0xFF00E5FF)
+                            movie.qualityLabel.contains("HD", ignoreCase = true) -> Color(0xFF4FC3F7)
+                            else -> Color.White
+                        }
+                        Text("  •  ", color = Color.White.copy(0.4f), fontSize = 13.sp)
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .border(1.dp, qColor.copy(alpha = 0.45f), RoundedCornerShape(4.dp))
+                                .padding(horizontal = 6.dp, vertical = 1.dp)
+                        ) {
+                            Text(
+                                text       = movie.qualityLabel,
+                                color      = qColor,
+                                fontSize   = 10.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
             }

@@ -220,7 +220,10 @@ fun MovieDetailScreen(
         if (uiState.showReportDrawer) {
             androidx.compose.material3.ModalBottomSheet(
                 onDismissRequest = viewModel::closeReportDrawer,
-                containerColor = Color(0xFF1A1A1A)
+                containerColor = Color.Transparent,
+                dragHandle = null,
+                tonalElevation = 0.dp,
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
             ) {
                 ReportDrawer(
                     movieId = uiState.movie?.id ?: 0,

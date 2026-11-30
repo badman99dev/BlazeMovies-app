@@ -53,7 +53,6 @@ fun InterestChipsRow(
     } else {
         buildList {
             val m = fallbackMovie ?: return@buildList
-            if (m.qualityLabel.isNotEmpty()) add(InterestChipItem(m.qualityLabel))
             if (m.audioLabel.isNotEmpty())   add(InterestChipItem(m.audioLabel))
             if (m.language.isNotEmpty())     add(InterestChipItem(m.language))
             if (m.country.isNotEmpty())      add(InterestChipItem(m.country))
