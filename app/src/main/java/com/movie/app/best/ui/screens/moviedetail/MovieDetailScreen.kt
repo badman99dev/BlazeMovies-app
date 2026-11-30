@@ -35,7 +35,6 @@ import com.movie.app.best.ui.components.QualityConfirmDialog
 import com.movie.app.best.ui.components.SkeletonDetailPage
 import com.movie.app.best.ui.components.StorylineWarningBadge
 import com.movie.app.best.ui.components.CollapsibleCrewRow
-import com.movie.app.best.ui.components.InterestsGenreSection
 import com.movie.app.best.ui.screens.auth.AuthViewModel
 import com.movie.app.best.ui.screens.moviedetail.components.*
 import com.movie.app.best.data.model.DownloadPhase
@@ -433,8 +432,12 @@ private fun MovieDetailContent(
                 onTrailerClick  = { onTrailerClick(movie.youtubeId, movie.title, movie.imdbId) }
             )
 
-            // 3. Meta info chips
-            MetaChipsRow(movie = movie)
+            // 3. Interest chips (swipeable) — meta chips as fallback
+            InterestChipsRow(
+                interests       = interests,
+                fallbackMovie   = movie,
+                onInterestClick = onInterestClick
+            )
 
             Divider(color = Color.White.copy(alpha = 0.07f), modifier = Modifier.padding(horizontal = 18.dp))
 
@@ -459,15 +462,6 @@ private fun MovieDetailContent(
             }
 
             Divider(color = Color.White.copy(alpha = 0.07f), modifier = Modifier.padding(horizontal = 18.dp))
-
-            // 5b. Interests
-            InterestsGenreSection(
-                interests = interests,
-                onInterestClick = onInterestClick
-            )
-            if (interests.isNotEmpty()) {
-                Divider(color = Color.White.copy(alpha = 0.07f), modifier = Modifier.padding(horizontal = 18.dp))
-            }
 
             // 6. Episodes row (series only)
             EpisodesRow(

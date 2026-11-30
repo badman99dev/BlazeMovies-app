@@ -104,7 +104,6 @@ import com.movie.app.best.ui.components.ScreenshotViewer
 import com.movie.app.best.ui.components.SkeletonDetailPage
 import com.movie.app.best.ui.components.ErrorView
 import com.movie.app.best.ui.components.CollapsibleCrewRow
-import com.movie.app.best.ui.components.InterestsGenreSection
 import com.movie.app.best.ui.components.LoginRequiredDialog
 import com.movie.app.best.ui.components.QualityConfirmDialog
 import com.movie.app.best.ui.components.StorylineWarningBadge
@@ -113,7 +112,7 @@ import com.movie.app.best.ui.screens.moviedetail.components.CommentsSheet
 import com.movie.app.best.ui.screens.moviedetail.components.CommentsViewModel
 import com.movie.app.best.ui.screens.moviedetail.components.DetailActionButtons
 import com.movie.app.best.ui.screens.moviedetail.components.DetailHeroSection
-import com.movie.app.best.ui.screens.moviedetail.components.MetaChipsRow
+import com.movie.app.best.ui.screens.moviedetail.components.InterestChipsRow
 import com.movie.app.best.ui.screens.moviedetail.components.ExpandableDescription
 import com.movie.app.best.ui.screens.moviedetail.components.CastSection
 import com.movie.app.best.ui.screens.moviedetail.components.DownloadBottomSheetContent
@@ -562,7 +561,11 @@ private fun TVShowDetailContent(
             onTrailerClick = { onTrailerClick(series.youtubeId, series.title, series.imdbId) }
         )
 
-        MetaChipsRow(movie = series)
+        InterestChipsRow(
+            interests       = interests,
+            fallbackMovie   = series,
+            onInterestClick = onInterestClick
+        )
 
         if (series.description.isNotEmpty()) {
             ExpandableDescription(text = series.description)
@@ -578,13 +581,6 @@ private fun TVShowDetailContent(
             )
         } else {
             CastSection(director = series.director, cast = series.cast)
-        }
-
-        if (interests.isNotEmpty()) {
-            InterestsGenreSection(
-                interests = interests,
-                onInterestClick = onInterestClick
-            )
         }
 
         if (seasonKeys.isNotEmpty()) {
