@@ -112,7 +112,7 @@ fun BottomNavigationBar(
                 navController = navController,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(62.dp)
+                    .height(60.dp)
                     .clip(pillShape)
                     .hazeEffect(
                         state = hazeState!!,
@@ -135,7 +135,7 @@ fun BottomNavigationBar(
                         ),
                         shape = pillShape
                     )
-                    .padding(horizontal = 6.dp)
+                    .padding(5.dp)
             )
         }
     } else {
@@ -152,8 +152,8 @@ fun BottomNavigationBar(
                 navController = navController,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(58.dp)
-                    .padding(horizontal = 4.dp)
+                    .height(56.dp)
+                    .padding(5.dp)
             )
         }
     }
@@ -168,13 +168,16 @@ private fun NavItemsRow(
 ) {
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.SpaceAround,
+        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
         items.forEach { item ->
             NavItem(
                 item = item,
                 selected = currentRoute == item.route,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
                 onClick = {
                     if (currentRoute != item.route) {
                         navController.navigateToBottomTab(item.route)
@@ -192,6 +195,7 @@ private fun NavItemsRow(
 private fun NavItem(
     item: BottomNavItem,
     selected: Boolean,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     // Snappy, subtle micro-interactions
@@ -219,15 +223,14 @@ private fun NavItem(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
-        modifier = Modifier
-            .clip(RoundedCornerShape(18.dp))
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
             .background(indicatorBg)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick
             )
-            .padding(horizontal = 16.dp, vertical = 7.dp)
     ) {
         Icon(
             imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
@@ -238,7 +241,7 @@ private fun NavItem(
                 .scale(iconScale)
         )
 
-        Spacer(modifier = Modifier.height(1.dp))
+        Spacer(modifier = Modifier.height(3.dp))
 
         Text(
             text = item.title,
