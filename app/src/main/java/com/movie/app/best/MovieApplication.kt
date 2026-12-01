@@ -58,7 +58,7 @@ class MovieApplication : Application(), Configuration.Provider, ImageLoaderFacto
                 .setNotificationConfig(
                     NotificationConfig(
                         enabled = true,
-                        smallIcon = com.movie.app.best.R.drawable.app_logo,
+                        smallIcon = com.movie.app.best.R.drawable.ic_stat_blaze,
                         // Notification shows only "42% · 0.88 GB" (no speed/time).
                         showSpeed = false,
                         showSize = true,
