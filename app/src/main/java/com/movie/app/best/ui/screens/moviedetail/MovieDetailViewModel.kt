@@ -21,6 +21,7 @@ import com.movie.app.best.data.repository.FirebaseRepository
 import com.movie.app.best.data.repository.MovieRepository
 import com.movie.app.best.data.repository.MyListRefreshState
 import com.movie.app.best.data.repository.ResolvedMirror
+import com.movie.app.best.data.repository.TmdbRepository
 import com.movie.app.best.data.repository.CONFIRM_CANCELLED
 import com.movie.app.best.data.model.DownloadPhase
 import com.movie.app.best.data.remote.BypassConfirmEvent
@@ -46,6 +47,7 @@ class MovieDetailViewModel @Inject constructor(
     private val downloadRepository: DownloadRepository,
     private val firebaseRepository: FirebaseRepository,
     private val imdbApi: ImdbApiService,
+    private val tmdbRepository: TmdbRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -56,6 +58,23 @@ class MovieDetailViewModel @Inject constructor(
     val uiState: StateFlow<MovieDetailUiState> = _uiState.asStateFlow()
 
     private var qualityDeferred: CompletableDeferred<String?>? = null
+
+    private var tmdbLoadKey: String? = null
+
+    private fun loadTmdbImages(imdbId: String, isSeries: Boolean) {
+        if (!imdbId.startsWith("tt")) return
+        val key = "$imdbId|$isSeries"
+        if (key == tmdbLoadKey) return
+        tmdbLoadKey = key
+        viewModelScope.launch {
+            val urls = tmdbRepository.backdrops(imdbId, isSeries)
+            if (urls.isNotEmpty()) {
+                _uiState.update { it.copy(tmdbImages = urls) }
+            } else {
+                tmdbLoadKey = null
+            }
+        }
+    }
 
     // Exactly one live status collector per ViewModel. A previous download's collector is
     // cancelled before a new one starts, so a stale/other-id emission can never clobber the
@@ -124,6 +143,7 @@ class MovieDetailViewModel @Inject constructor(
                                 loadCrewAndTitle(detailData.movie.imdbId)
                             }
                             val movie = detailData.movie
+                            loadTmdbImages(movie.imdbId, movie.isSeries)
                             if (movie.hasStream || movie.playerUrl.isNotEmpty()) {
                                 val streamUrl = if (movie.playerUrl.isNotEmpty()) movie.playerUrl
                                     else com.movie.app.best.data.config.RemoteConfig.playerAlt() + "?id=${movie.id}"
@@ -856,6 +876,7 @@ data class MovieDetailUiState(
 
     val downloadLinks: List<DownloadLink> = emptyList(),
     val screenshots: List<String> = emptyList(),
+    val tmdbImages: List<String> = emptyList(),
     val categories: List<com.movie.app.best.data.model.CategorySimple> = emptyList(),
     val allMovies: List<com.movie.app.best.data.model.Movie> = emptyList(),
 

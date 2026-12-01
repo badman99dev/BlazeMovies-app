@@ -20,6 +20,7 @@ import com.movie.app.best.data.repository.FirebaseRepository
 import com.movie.app.best.data.repository.MovieRepository
 import com.movie.app.best.data.repository.MyListRefreshState
 import com.movie.app.best.data.repository.ResolvedMirror
+import com.movie.app.best.data.repository.TmdbRepository
 import com.movie.app.best.data.repository.CONFIRM_CANCELLED
 import com.movie.app.best.data.model.DownloadPhase
 import com.movie.app.best.data.remote.BypassConfirmEvent
@@ -43,6 +44,7 @@ class TVShowDetailViewModel @Inject constructor(
     private val downloadRepository: DownloadRepository,
     private val firebaseRepository: FirebaseRepository,
     private val imdbApi: ImdbApiService,
+    private val tmdbRepository: TmdbRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -53,6 +55,23 @@ class TVShowDetailViewModel @Inject constructor(
     val uiState: StateFlow<TVShowDetailUiState> = _uiState.asStateFlow()
 
     private var qualityDeferred: CompletableDeferred<String?>? = null
+
+    private var tmdbLoadKey: String? = null
+
+    private fun loadTmdbImages(imdbId: String, isSeries: Boolean) {
+        if (!imdbId.startsWith("tt")) return
+        val key = "$imdbId|$isSeries"
+        if (key == tmdbLoadKey) return
+        tmdbLoadKey = key
+        viewModelScope.launch {
+            val urls = tmdbRepository.backdrops(imdbId, isSeries)
+            if (urls.isNotEmpty()) {
+                _uiState.update { it.copy(tmdbImages = urls) }
+            } else {
+                tmdbLoadKey = null
+            }
+        }
+    }
 
     // Exactly one live status collector per ViewModel. A previous download's collector is
     // cancelled before a new one starts, so a stale/other-id emission can never clobber the
@@ -112,6 +131,7 @@ class TVShowDetailViewModel @Inject constructor(
                                     error = null
                                 )
                             }
+                            loadTmdbImages(data.movie.imdbId, true)
                             addToFirebaseHistory()
                             checkBookmarkAndLikeStatus()
                             if (!passedImdbId.startsWith("tt")) {
@@ -850,6 +870,7 @@ data class TVShowDetailUiState(
     val linksByEpisode: Map<Int, List<DownloadLink>> = emptyMap(),
     val downloadLinks: List<DownloadLink> = emptyList(),
     val screenshots: List<String> = emptyList(),
+    val tmdbImages: List<String> = emptyList(),
     val moreSeasons: List<Season> = emptyList(),
     val moreVersions: List<com.movie.app.best.data.model.Movie> = emptyList(),
 

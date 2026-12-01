@@ -268,4 +268,7 @@ object RemoteConfig {
     fun cricketScores(): String = raw("cricket_scores", PH_CRICKET)
     fun liveChat(): String = raw("live_chat", PH_LIVE_CHAT)
     fun playerReferer(): String = raw("player_referer", "")
+
+    /** TMDB v3 API key (supplied by the runtime config feed). */
+    fun tmdbApiKey(): String = raw("tmdb_api_key", "")
 }

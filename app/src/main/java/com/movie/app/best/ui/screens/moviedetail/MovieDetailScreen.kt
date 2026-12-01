@@ -476,11 +476,12 @@ private fun MovieDetailContent(
 
             Divider(color = Color.White.copy(alpha = 0.07f), modifier = Modifier.padding(horizontal = 18.dp))
 
-            // 8. Screenshots
-            if (uiState.screenshots.isNotEmpty()) {
+            // 8. Media — backend screenshots + TMDB images (two overlapping piles)
+            if (uiState.screenshots.isNotEmpty() || uiState.tmdbImages.isNotEmpty()) {
                 Divider(color = Color.White.copy(alpha = 0.07f), modifier = Modifier.padding(horizontal = 18.dp))
-                ScreenshotsSection(
+                MediaPiles(
                     screenshots = uiState.screenshots,
+                    images = uiState.tmdbImages,
                     shouldBlur = ModerationSettings.shouldBlurScreenshots(context, movie.contentModeration)
                 )
             }

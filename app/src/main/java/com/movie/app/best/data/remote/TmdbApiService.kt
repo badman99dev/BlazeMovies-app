@@ -1,0 +1,29 @@
+package com.movie.app.best.data.remote
+
+import com.movie.app.best.data.model.TmdbFindResponse
+import com.movie.app.best.data.model.TmdbImagesResponse
+import retrofit2.http.GET
+import retrofit2.http.Path
+import retrofit2.http.Query
+
+interface TmdbApiService {
+
+    @GET("3/find/{imdbId}")
+    suspend fun find(
+        @Path("imdbId") imdbId: String,
+        @Query("external_source") externalSource: String,
+        @Query("api_key") apiKey: String
+    ): TmdbFindResponse
+
+    @GET("3/movie/{id}/images")
+    suspend fun movieImages(
+        @Path("id") id: Int,
+        @Query("api_key") apiKey: String
+    ): TmdbImagesResponse
+
+    @GET("3/tv/{id}/images")
+    suspend fun tvImages(
+        @Path("id") id: Int,
+        @Query("api_key") apiKey: String
+    ): TmdbImagesResponse
+}

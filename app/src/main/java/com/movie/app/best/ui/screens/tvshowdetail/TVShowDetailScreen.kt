@@ -101,6 +101,7 @@ import com.movie.app.best.data.settings.ModerationSettings
 import com.movie.app.best.ui.components.BlurredContent
 import com.movie.app.best.ui.components.CelebrationOverlay
 import com.movie.app.best.ui.components.ScreenshotViewer
+import com.movie.app.best.ui.screens.moviedetail.components.MediaPiles
 import com.movie.app.best.ui.components.SkeletonDetailPage
 import com.movie.app.best.ui.components.ErrorView
 import com.movie.app.best.ui.components.CollapsibleCrewRow
@@ -655,55 +656,12 @@ private fun TVShowDetailContent(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        if (uiState.screenshots.isNotEmpty()) {
-            val shouldBlurScreenshots = ModerationSettings.shouldBlurScreenshots(context, series.contentModeration)
-            var screenshotViewerOpen by remember { mutableStateOf(false) }
-            var screenshotViewerIndex by remember { mutableIntStateOf(0) }
-
-            if (screenshotViewerOpen) {
-                ScreenshotViewer(
-                    screenshots = uiState.screenshots,
-                    initialIndex = screenshotViewerIndex,
-                    shouldBlur = shouldBlurScreenshots,
-                    onDismiss = { screenshotViewerOpen = false }
-                )
-            }
-
-            SectionTitle("Screenshots")
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                itemsIndexed(uiState.screenshots) { index, url ->
-                    Card(
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier
-                            .width(240.dp)
-                            .clickable {
-                                screenshotViewerIndex = index
-                                screenshotViewerOpen = true
-                            }
-                    ) {
-                        Box {
-                            BlurredContent(
-                                shouldBlur = shouldBlurScreenshots,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .aspectRatio(16f / 9f)
-                            ) {
-                                AsyncImage(
-                                    model = url,
-                                    contentDescription = "Screenshot",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .aspectRatio(16f / 9f)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+        if (uiState.screenshots.isNotEmpty() || uiState.tmdbImages.isNotEmpty()) {
+            MediaPiles(
+                screenshots = uiState.screenshots,
+                images = uiState.tmdbImages,
+                shouldBlur = ModerationSettings.shouldBlurScreenshots(context, series.contentModeration)
+            )
         }
 
         if (uiState.moreSeasons.isNotEmpty()) {

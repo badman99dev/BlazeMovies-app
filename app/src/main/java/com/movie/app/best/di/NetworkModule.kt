@@ -251,6 +251,31 @@ object NetworkModule {
     fun provideSportsApiService(@Named("sports") retrofit: Retrofit): com.movie.app.best.data.remote.SportsApiService {
         return retrofit.create(com.movie.app.best.data.remote.SportsApiService::class.java)
     }
+
+    /**
+     * TMDB uses a plain client on purpose — the shared [provideOkHttpClient] adds the
+     * Firebase auth header and host rewriting, both of which would leak into TMDB calls.
+     */
+    @Provides
+    @Singleton
+    @Named("tmdb")
+    fun provideTmdbRetrofit(gson: com.google.gson.Gson): Retrofit {
+        val plainClient = OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .build()
+        return Retrofit.Builder()
+            .baseUrl("https://api.themoviedb.org/")
+            .client(plainClient)
+            .addConverterFactory(GsonConverterFactory.create(gson))
+            .build()
+    }
+
+    @Provides
+    @Singleton
+    fun provideTmdbApiService(@Named("tmdb") retrofit: Retrofit): com.movie.app.best.data.remote.TmdbApiService {
+        return retrofit.create(com.movie.app.best.data.remote.TmdbApiService::class.java)
+    }
 }
 
 class FirebaseTokenAuthenticator(
