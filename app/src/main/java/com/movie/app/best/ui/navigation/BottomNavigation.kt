@@ -97,63 +97,94 @@ fun BottomNavigationBar(
     val currentRoute = navBackStackEntry?.destination?.route
 
     val glassOn = !VisualSettings.navGlassDisabled && hazeState != null
-    val glassShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(
-                if (glassOn) {
-                    Modifier
-                        .clip(glassShape)
-                        .hazeEffect(
-                            state = hazeState,
-                            style = HazeStyle(
-                                backgroundColor = Color(0xFF0C0C0C),
-                                tint = HazeTint(Color(0xFF0C0C0C).copy(alpha = 0.55f)),
-                                blurRadius = 24.dp,
-                                noiseFactor = 0.05f
-                            )
+    val pillShape = RoundedCornerShape(28.dp)
+
+    if (glassOn) {
+        // Floating glass pill: inset from edges, all corners rounded, content blurs behind.
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+        ) {
+            NavItemsRow(
+                items = items,
+                currentRoute = currentRoute,
+                navController = navController,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(62.dp)
+                    .clip(pillShape)
+                    .hazeEffect(
+                        state = hazeState!!,
+                        style = HazeStyle(
+                            backgroundColor = Color(0xFF0C0C0C).copy(alpha = 0.28f),
+                            tint = HazeTint(Color.Black.copy(alpha = 0.35f)),
+                            blurRadius = 22.dp,
+                            noiseFactor = 0.03f
                         )
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.White.copy(alpha = 0.08f), Color.Transparent)
-                            )
+                    )
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.02f))
                         )
-                        .border(
-                            width = 1.dp,
-                            brush = Brush.verticalGradient(
-                                listOf(Color.White.copy(alpha = 0.20f), Color.White.copy(alpha = 0.04f))
-                            ),
-                            shape = glassShape
-                        )
-                } else {
-                    Modifier.background(Color(0xFF0C0C0C))
+                    )
+                    .border(
+                        width = 1.dp,
+                        brush = Brush.verticalGradient(
+                            listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.05f))
+                        ),
+                        shape = pillShape
+                    )
+                    .padding(horizontal = 6.dp)
+            )
+        }
+    } else {
+        // Glass disabled: keep the original full-width solid bar.
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .background(Color(0xFF0C0C0C))
+                .navigationBarsPadding()
+        ) {
+            NavItemsRow(
+                items = items,
+                currentRoute = currentRoute,
+                navController = navController,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(58.dp)
+                    .padding(horizontal = 4.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun NavItemsRow(
+    items: List<BottomNavItem>,
+    currentRoute: String?,
+    navController: NavController,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.SpaceAround,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        items.forEach { item ->
+            NavItem(
+                item = item,
+                selected = currentRoute == item.route,
+                onClick = {
+                    if (currentRoute != item.route) {
+                        navController.navigateToBottomTab(item.route)
+                    } else if (item.route == Screen.Home.route) {
+                        // If user is already on Home or near home, ensure stack is clean
+                        navController.popBackStack(Screen.Home.route, false)
+                    }
                 }
             )
-            .navigationBarsPadding()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(58.dp)
-                .padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            items.forEach { item ->
-                NavItem(
-                    item = item,
-                    selected = currentRoute == item.route,
-                    onClick = {
-                        if (currentRoute != item.route) {
-                            navController.navigateToBottomTab(item.route)
-                        } else if (item.route == Screen.Home.route) {
-                            // If user is already on Home or near home, ensure stack is clean
-                            navController.popBackStack(Screen.Home.route, false)
-                        }
-                    }
-                )
-            }
         }
     }
 }
