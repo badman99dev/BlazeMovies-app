@@ -110,6 +110,7 @@ fun BottomNavigationBar(
                 items = items,
                 currentRoute = currentRoute,
                 navController = navController,
+                showIndicator = true,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(60.dp)
@@ -150,6 +151,7 @@ fun BottomNavigationBar(
                 items = items,
                 currentRoute = currentRoute,
                 navController = navController,
+                showIndicator = false,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp)
@@ -164,6 +166,7 @@ private fun NavItemsRow(
     items: List<BottomNavItem>,
     currentRoute: String?,
     navController: NavController,
+    showIndicator: Boolean,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -175,6 +178,7 @@ private fun NavItemsRow(
             NavItem(
                 item = item,
                 selected = currentRoute == item.route,
+                showIndicator = showIndicator,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight(),
@@ -195,6 +199,7 @@ private fun NavItemsRow(
 private fun NavItem(
     item: BottomNavItem,
     selected: Boolean,
+    showIndicator: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
@@ -215,7 +220,7 @@ private fun NavItem(
         label = "labelTint"
     )
     val indicatorBg by animateColorAsState(
-        targetValue = if (selected) Color.White.copy(alpha = 0.16f) else Color.Transparent,
+        targetValue = if (selected && showIndicator) Color.White.copy(alpha = 0.16f) else Color.Transparent,
         animationSpec = tween(160),
         label = "indicatorBg"
     )
@@ -232,6 +237,9 @@ private fun NavItem(
                 onClick = onClick
             )
     ) {
+        // Small top spacer so icon + label sit slightly above the exact center (balanced look)
+        Spacer(modifier = Modifier.height(6.dp))
+
         Icon(
             imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
             contentDescription = item.title,
@@ -241,7 +249,7 @@ private fun NavItem(
                 .scale(iconScale)
         )
 
-        Spacer(modifier = Modifier.height(3.dp))
+        Spacer(modifier = Modifier.height(2.dp))
 
         Text(
             text = item.title,
