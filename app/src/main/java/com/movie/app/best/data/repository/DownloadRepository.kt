@@ -339,8 +339,7 @@ class DownloadRepository @Inject constructor(
                 tag = "app_download",
                 headers = headers,
                 // Notification large icon = poster; app logo fallback if it's missing.
-                largeIconPath = localPosterPath.takeIf { it.isNotBlank() },
-                largeIconFallbackResId = com.movie.app.best.R.drawable.app_logo
+                largeIconPath = localPosterPath.takeIf { it.isNotBlank() }
             )
         } catch (e: Exception) {
             NetworkLogger.logAction("DOWNLOAD_ENQUEUE_ERR", "path=$downloadPath file=$safeFileName err=${e.message}")
