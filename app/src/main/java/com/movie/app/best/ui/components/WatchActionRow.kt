@@ -146,7 +146,7 @@ private fun WatchActionButton(
             IconButton(
                 onClick = {
                     val willBeActive = !isActive
-                    AppSoundHelper.playPopSound(context, willBeActive)
+                    // Tactile haptic feedback only — no pop sound
                     AppSoundHelper.triggerHapticFeedback(context, willBeActive)
                     scope.launch {
                         scale.animateTo(0.72f, tween(70, easing = FastOutSlowInEasing))

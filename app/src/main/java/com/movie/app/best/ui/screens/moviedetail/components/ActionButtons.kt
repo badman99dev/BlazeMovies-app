@@ -288,9 +288,7 @@ private fun AnimatedActionIconButton(
             IconButton(
                 onClick = {
                     val willBeActive = !isActive
-                    // 1. Instantaneous low-latency Facebook pop sound
-                    AppSoundHelper.playPopSound(context, willBeActive)
-                    // 2. Tactile haptic feedback
+                    // Tactile haptic feedback only — no pop sound
                     AppSoundHelper.triggerHapticFeedback(context, willBeActive)
                     // 3. Crisp Spring Pop animation
                     scope.launch {
