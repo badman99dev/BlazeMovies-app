@@ -1,6 +1,6 @@
 package com.movie.app.best.ui.components
 
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -40,6 +40,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.hypot
 
@@ -209,13 +211,29 @@ private fun DeckCardSlot(
     val animatedP by animateFloatAsState(targetValue = p, animationSpec = tween(340), label = "deckP")
     val baseScale = (1f - animatedP * FAN_SCALE_STEP).coerceAtLeast(0.6f)
 
-    val offsetX = remember { Animatable(0f) }
-    val offsetY = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    var offsetX by remember { mutableFloatStateOf(0f) }
+    var offsetY by remember { mutableFloatStateOf(0f) }
     var zoomScale by remember { mutableFloatStateOf(1f) }
     var zoomTx by remember { mutableFloatStateOf(0f) }
     var zoomTy by remember { mutableFloatStateOf(0f) }
     var lastTap by remember { mutableLongStateOf(0L) }
     var busy by remember { mutableStateOf(false) }
+
+    // Animations must be launched on the composition scope: the gesture scope
+    // (AwaitPointerEventScope) is a restricted suspend scope and cannot call
+    // Animatable/animate suspend functions directly.
+    fun animateOffsets(toX: Float, toY: Float, spec: AnimationSpec<Float>, onEnd: () -> Unit = {}) {
+        val fromX = offsetX
+        val fromY = offsetY
+        scope.launch {
+            animate(0f, 1f, animationSpec = spec) { v, _ ->
+                offsetX = fromX + (toX - fromX) * v
+                offsetY = fromY + (toY - fromY) * v
+            }
+            onEnd()
+        }
+    }
 
     val frontGesture = if (isFront) {
         Modifier.pointerInput(Unit) {
@@ -267,8 +285,8 @@ private fun DeckCardSlot(
                                 zoomTx += dx
                                 zoomTy += dy
                             } else {
-                                offsetX.snapTo(offsetX.value + dx)
-                                offsetY.snapTo(offsetY.value + dy)
+                                offsetX += dx
+                                offsetY += dy
                             }
                             change.consume()
                         }
@@ -284,10 +302,12 @@ private fun DeckCardSlot(
                         val fromScale = zoomScale
                         val fromTx = zoomTx
                         val fromTy = zoomTy
-                        animate(initialValue = 0f, targetValue = 1f, animationSpec = tween(220)) { v, _ ->
-                            zoomScale = fromScale + (to - fromScale) * v
-                            zoomTx = fromTx * (1f - v)
-                            zoomTy = fromTy * (1f - v)
+                        scope.launch {
+                            animate(0f, 1f, animationSpec = tween(220)) { v, _ ->
+                                zoomScale = fromScale + (to - fromScale) * v
+                                zoomTx = fromTx * (1f - v)
+                                zoomTy = fromTy * (1f - v)
+                            }
                         }
                     } else {
                         lastTap = now
@@ -299,19 +319,15 @@ private fun DeckCardSlot(
                         busy = true
                         val dirX = if (adx >= ady) (if (totalDx < 0f) -1f else 1f) else 0f
                         val dirY = if (adx < ady) (if (totalDy < 0f) -1f else 1f) else 0f
-                        offsetX.animateTo(dirX * 2600f, tween(230))
-                        offsetY.animateTo(dirY * 2600f, tween(230))
-                        onThrown()
+                        animateOffsets(dirX * 2600f, dirY * 2600f, tween(230), onEnd = onThrown)
                     } else {
-                        offsetX.animateTo(0f, spring())
-                        offsetY.animateTo(0f, spring())
+                        animateOffsets(0f, 0f, spring())
                     }
                 } else if (multi && zoomScale <= 1.02f) {
                     zoomScale = 1f
                     zoomTx = 0f
                     zoomTy = 0f
-                    offsetX.animateTo(0f, spring())
-                    offsetY.animateTo(0f, spring())
+                    animateOffsets(0f, 0f, spring())
                 }
             }
         }
@@ -330,13 +346,13 @@ private fun DeckCardSlot(
                     scaleX = zoomScale
                     scaleY = zoomScale
                 } else {
-                    translationX = -animatedP * stepPx + (if (isFront) offsetX.value else 0f)
-                    translationY = if (isFront) offsetY.value else 0f
-                    rotationZ = if (isFront) (offsetX.value * 0.05f).coerceIn(-12f, 12f) else 0f
+                    translationX = -animatedP * stepPx + (if (isFront) offsetX else 0f)
+                    translationY = if (isFront) offsetY else 0f
+                    rotationZ = if (isFront) (offsetX * 0.05f).coerceIn(-12f, 12f) else 0f
                     scaleX = baseScale
                     scaleY = baseScale
                     alpha = if (isFront) {
-                        val d = hypot(offsetX.value, offsetY.value)
+                        val d = hypot(offsetX, offsetY)
                         1f - (d / 500f).coerceAtMost(0.6f)
                     } else {
                         (1f - animatedP * 0.11f).coerceAtLeast(0.4f)
