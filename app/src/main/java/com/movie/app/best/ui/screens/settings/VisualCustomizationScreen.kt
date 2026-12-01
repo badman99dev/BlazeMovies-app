@@ -1,10 +1,5 @@
 package com.movie.app.best.ui.screens.settings
 
-import android.content.Context
-import android.content.Intent
-import android.os.Handler
-import android.os.Looper
-import android.os.Process
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.movie.app.best.data.settings.VisualSettings
+import com.movie.app.best.util.AppRestart
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,7 +57,7 @@ fun VisualCustomizationScreen(
             onCancel = { showRestartDialog = false },
             onRestart = {
                 showRestartDialog = false
-                restartApp(context)
+                AppRestart.restart(context)
             }
         )
     }
@@ -231,22 +227,4 @@ private fun RestartRequiredDialog(
             }
         }
     )
-}
-
-private fun restartApp(context: Context) {
-    val appContext = context.applicationContext
-    val intent = appContext.packageManager
-        .getLaunchIntentForPackage(appContext.packageName)
-        ?.apply {
-            addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_CLEAR_TASK or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP
-            )
-        }
-    if (intent != null) appContext.startActivity(intent)
-    Handler(Looper.getMainLooper()).postDelayed({
-        Process.killProcess(Process.myPid())
-        Runtime.getRuntime().exit(0)
-    }, 350)
 }

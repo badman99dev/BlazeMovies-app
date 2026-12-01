@@ -17,6 +17,7 @@ import dagger.hilt.android.AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.movie.app.best.data.settings.VisualSettings.initCache(this)
         enableEdgeToEdge()
         // "Open with" / share se aaya video.
         com.movie.app.best.util.ExternalVideoOpen.handle(this, intent)
