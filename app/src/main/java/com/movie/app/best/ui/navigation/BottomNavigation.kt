@@ -31,7 +31,6 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.movie.app.best.data.settings.VisualSettings
-import com.movie.app.best.ui.theme.AppRed
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -202,17 +201,17 @@ private fun NavItem(
         label = "iconScale"
     )
     val iconTint by animateColorAsState(
-        targetValue = if (selected) AppRed else Color(0xFF888888),
+        targetValue = if (selected) Color.White else Color(0xFF888888),
         animationSpec = tween(160),
         label = "iconTint"
     )
     val labelTint by animateColorAsState(
-        targetValue = if (selected) AppRed else Color(0xFF888888),
+        targetValue = if (selected) Color.White else Color(0xFF888888),
         animationSpec = tween(160),
         label = "labelTint"
     )
     val indicatorBg by animateColorAsState(
-        targetValue = if (selected) Color.White.copy(alpha = 0.18f) else Color.Transparent,
+        targetValue = if (selected) Color.White.copy(alpha = 0.16f) else Color.Transparent,
         animationSpec = tween(160),
         label = "indicatorBg"
     )
@@ -221,34 +220,25 @@ private fun NavItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(18.dp))
+            .background(indicatorBg)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick
             )
-            .padding(horizontal = 8.dp, vertical = 2.dp)
-            .widthIn(min = 52.dp)
+            .padding(horizontal = 16.dp, vertical = 7.dp)
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
+        Icon(
+            imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+            contentDescription = item.title,
+            tint = iconTint,
             modifier = Modifier
-                .width(52.dp)
-                .height(28.dp)
-                .clip(RoundedCornerShape(50))
-                .background(indicatorBg)
-        ) {
-            Icon(
-                imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                contentDescription = item.title,
-                tint = iconTint,
-                modifier = Modifier
-                    .size(22.dp)
-                    .scale(iconScale)
-            )
-        }
+                .size(22.dp)
+                .scale(iconScale)
+        )
 
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(modifier = Modifier.height(1.dp))
 
         Text(
             text = item.title,
