@@ -8,6 +8,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyRow
@@ -49,7 +51,7 @@ fun shimmerBrush(baseColor: Color = Color(0xFF1C1C1C)): Brush {
         initialValue = -600f,
         targetValue = 1400f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1200, easing = LinearEasing),
+            animation = tween(durationMillis = 2400, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "shimmerX"
@@ -268,147 +270,172 @@ fun SkeletonCategoryTile(modifier: Modifier = Modifier) {
 
 @Composable
 fun SkeletonDetailPage() {
+    val compact = LocalConfiguration.current.screenWidthDp < 380
+    val heroHeight = if (compact) 520.dp else 580.dp
+    val chipReduction = if (compact) 8.dp else 0.dp
+    val chipWidths = listOf(68.dp, 88.dp, 78.dp, 96.dp)
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
             .verticalScroll(rememberScrollState())
     ) {
-        SkeletonHeroPoster()
-        Spacer(modifier = Modifier.height(22.dp))
-        SkeletonActionButtons()
-        Spacer(modifier = Modifier.height(18.dp))
-        SkeletonTagChips()
-        Spacer(modifier = Modifier.height(16.dp))
-        SkeletonDescriptionLines()
-        Spacer(modifier = Modifier.height(28.dp))
-        SkeletonCastCrewSection()
-        Spacer(modifier = Modifier.height(32.dp))
-    }
-}
-
-@Composable
-private fun SkeletonHeroPoster() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(2f / 3f)
-    ) {
-        SkeletonBox(
-            modifier = Modifier.fillMaxSize(),
-            shape = RoundedCornerShape(0.dp)
-        )
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 8.dp)
-                .align(Alignment.TopStart),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .height(heroHeight)
         ) {
-            SkeletonCircle(size = 42.dp)
-            SkeletonCircle(size = 42.dp)
             SkeletonBox(
-                modifier = Modifier
-                    .width(72.dp)
-                    .height(36.dp),
-                shape = RoundedCornerShape(10.dp)
+                modifier = Modifier.fillMaxSize(),
+                shape = RoundedCornerShape(0.dp)
             )
-        }
-    }
-}
-
-@Composable
-private fun SkeletonActionButtons() {
-    val screenWidth = LocalConfiguration.current.screenWidthDp.dp
-    val compact = screenWidth < 380.dp
-    val iconWidth = if (compact) 46.dp else 52.dp
-    val gap = if (compact) 4.dp else 6.dp
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(gap)
-    ) {
-        SkeletonBox(
-            modifier = Modifier
-                .weight(1f)
-                .height(48.dp),
-            shape = RoundedCornerShape(24.dp)
-        )
-        repeat(4) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.width(iconWidth)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.0f to Color.Transparent,
+                            0.55f to Color.Transparent,
+                            1.0f to Color.Black
+                        )
+                    )
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                SkeletonCircle(size = 28.dp)
-                SkeletonLine(width = 34.dp, height = 9.dp)
+                SkeletonCircle(size = 40.dp)
+                SkeletonCircle(size = 40.dp)
             }
-        }
-    }
-}
-
-@Composable
-private fun SkeletonTagChips() {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        listOf(62.dp, 70.dp, 70.dp, 66.dp).forEach { chipWidth ->
-            SkeletonBox(
+            Column(
                 modifier = Modifier
-                    .width(chipWidth)
-                    .height(30.dp),
-                shape = RoundedCornerShape(50)
-            )
-        }
-    }
-}
-
-@Composable
-private fun SkeletonDescriptionLines() {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        SkeletonLine(width = 340.dp, height = 13.dp)
-        SkeletonLine(width = 320.dp, height = 13.dp)
-        SkeletonLine(width = 200.dp, height = 13.dp)
-        Spacer(modifier = Modifier.height(4.dp))
-        SkeletonLine(width = 90.dp, height = 13.dp)
-    }
-}
-
-@Composable
-private fun SkeletonCastCrewSection() {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        SkeletonLine(width = 110.dp, height = 18.dp)
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            repeat(4) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 18.dp)
+            ) {
+                SkeletonBox(
+                    modifier = Modifier
+                        .fillMaxWidth(0.88f)
+                        .height(22.dp),
+                    shape = RoundedCornerShape(4.dp)
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                SkeletonBox(
+                    modifier = Modifier
+                        .fillMaxWidth(0.60f)
+                        .height(22.dp),
+                    shape = RoundedCornerShape(4.dp)
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    SkeletonCircle(size = 64.dp)
-                    SkeletonLine(width = 56.dp, height = 11.dp)
-                    SkeletonLine(width = 44.dp, height = 10.dp)
+                    SkeletonBox(Modifier.width(42.dp).height(13.dp), RoundedCornerShape(4.dp))
+                    SkeletonCircle(4.dp)
+                    SkeletonCircle(13.dp)
+                    SkeletonBox(Modifier.width(30.dp).height(13.dp), RoundedCornerShape(4.dp))
+                    SkeletonBox(Modifier.width(46.dp).height(13.dp), RoundedCornerShape(4.dp))
+                    SkeletonBox(Modifier.width(44.dp).height(20.dp), RoundedCornerShape(4.dp))
                 }
             }
         }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SkeletonBox(
+                modifier = Modifier.weight(1f).height(48.dp),
+                shape = RoundedCornerShape(24.dp)
+            )
+            SkeletonBox(
+                modifier = Modifier.weight(1f).height(48.dp),
+                shape = RoundedCornerShape(24.dp)
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 10.dp)
+        ) {
+            repeat(5) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    SkeletonCircle(size = 24.dp)
+                    SkeletonLine(width = 34.dp, height = 9.dp)
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            chipWidths.forEach { w ->
+                SkeletonBox(
+                    modifier = Modifier
+                        .width(w - chipReduction)
+                        .height(32.dp),
+                    shape = RoundedCornerShape(20.dp)
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf(1.0f, 0.96f, 0.90f, 0.55f).forEach { fraction ->
+                SkeletonBox(
+                    modifier = Modifier
+                        .fillMaxWidth(fraction)
+                        .height(13.dp),
+                    shape = RoundedCornerShape(4.dp)
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            SkeletonLine(width = 110.dp, height = 18.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                repeat(4) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        SkeletonCircle(size = 60.dp)
+                        SkeletonLine(width = 54.dp, height = 11.dp)
+                        SkeletonLine(width = 42.dp, height = 10.dp)
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(32.dp))
     }
 }
 
