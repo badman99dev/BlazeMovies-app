@@ -59,9 +59,10 @@ class MovieApplication : Application(), Configuration.Provider, ImageLoaderFacto
                     NotificationConfig(
                         enabled = true,
                         smallIcon = android.R.drawable.stat_sys_download,
-                        showSpeed = true,
+                        // Notification shows only "42% · 0.88 GB" (no speed/time).
+                        showSpeed = false,
                         showSize = true,
-                        showTime = true
+                        showTime = false
                     )
                 ).build(this)
 
