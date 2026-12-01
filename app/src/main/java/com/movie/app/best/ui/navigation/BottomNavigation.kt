@@ -211,10 +211,10 @@ private fun NavItem(
         animationSpec = tween(160),
         label = "labelTint"
     )
-    val indicatorAlpha by animateFloatAsState(
-        targetValue = if (selected) 1f else 0f,
+    val indicatorBg by animateColorAsState(
+        targetValue = if (selected) Color.White.copy(alpha = 0.18f) else Color.Transparent,
         animationSpec = tween(160),
-        label = "indicatorAlpha"
+        label = "indicatorBg"
     )
 
     Column(
@@ -232,7 +232,11 @@ private fun NavItem(
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.size(28.dp)
+            modifier = Modifier
+                .width(52.dp)
+                .height(28.dp)
+                .clip(RoundedCornerShape(50))
+                .background(indicatorBg)
         ) {
             Icon(
                 imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
@@ -252,18 +256,6 @@ private fun NavItem(
             fontSize = 9.5.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1
-        )
-
-        Spacer(modifier = Modifier.height(3.dp))
-
-        // Sleek indicator pill at bottom (fades in cleanly without jumping)
-        Box(
-            modifier = Modifier
-                .size(width = 14.dp, height = 2.5.dp)
-                .background(
-                    AppRed.copy(alpha = indicatorAlpha),
-                    RoundedCornerShape(50)
-                )
         )
     }
 }
