@@ -2,22 +2,30 @@ package com.movie.app.best.ui.screens.player
 
 import android.annotation.SuppressLint
 import android.content.pm.ActivityInfo
+import android.os.Handler
+import android.os.Looper
 import android.os.Message
 import android.view.ViewGroup
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,10 +42,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -50,7 +62,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -66,6 +80,7 @@ import com.movie.app.best.ui.components.CastFrameYellow
 import com.movie.app.best.ui.theme.AppBlack
 import com.movie.app.best.util.FullscreenPlayerState
 import com.movie.app.best.util.ImmersiveMode
+import kotlinx.coroutines.delay
 
 @Composable
 fun YoutubeTrailerScreen(
@@ -140,49 +155,17 @@ fun YoutubeTrailerScreen(
                     .aspectRatio(16f / 9f)
                     .background(Color.Black)
         ) {
-            YoutubeWebView(
+            TrailerPlayer(
                 youtubeId = youtubeId,
+                isFullscreen = isFullscreen,
+                onBack = {
+                    activity?.let { ImmersiveMode.exit(it) }
+                    activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                    onBackClick()
+                },
+                onToggleFullscreen = { if (isFullscreen) exitFullscreen() else enterFullscreen() },
                 modifier = Modifier.fillMaxSize()
             )
-            if (!isFullscreen) {
-                IconButton(
-                    onClick = {
-                        activity?.let { ImmersiveMode.exit(it) }
-                        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                        onBackClick()
-                    },
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .statusBarsPadding()
-                        .padding(8.dp)
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.5f))
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = Color.White
-                    )
-                }
-            }
-            IconButton(
-                onClick = { if (isFullscreen) exitFullscreen() else enterFullscreen() },
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .statusBarsPadding()
-                    .padding(8.dp)
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.5f))
-            ) {
-                Icon(
-                    imageVector = if (isFullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
-                    contentDescription = if (isFullscreen) "Exit Fullscreen" else "Fullscreen",
-                    tint = Color.White,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
         }
 
         if (!isFullscreen) {
@@ -660,72 +643,370 @@ private fun TrailerLoadingShimmer() {
     }
 }
 
+private class TrailerPlayerUiState {
+    var isPlaying by mutableStateOf(true)
+    var currentSec by mutableStateOf(0f)
+    var durationSec by mutableStateOf(0f)
+    var showControls by mutableStateOf(true)
+    var dragging by mutableStateOf(false)
+    var dragValue by mutableStateOf(0f)
+}
+
+private class TrailerBridge(
+    private val ui: TrailerPlayerUiState,
+    private val main: Handler
+) {
+    @JavascriptInterface
+    fun onState(state: String) {
+        val s = state.toIntOrNull() ?: -1
+        main.post {
+            ui.isPlaying = s == 1
+            if (s == 0) ui.currentSec = 0f
+        }
+    }
+
+    @JavascriptInterface
+    fun onTick(json: String) {
+        try {
+            val o = org.json.JSONObject(json)
+            val c = o.optDouble("c", 0.0).toFloat()
+            val d = o.optDouble("d", 0.0).toFloat()
+            val s = o.optInt("s", -1)
+            main.post {
+                if (d > 0f) ui.durationSec = d
+                if (!ui.dragging) ui.currentSec = c
+                ui.isPlaying = s == 1
+            }
+        } catch (_: Exception) {
+        }
+    }
+}
+
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun YoutubeWebView(
+private fun TrailerPlayer(
     youtubeId: String,
+    isFullscreen: Boolean,
+    onBack: () -> Unit,
+    onToggleFullscreen: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val ui = remember { TrailerPlayerUiState() }
+    val webViewRef = remember { mutableStateOf<WebView?>(null) }
+    val revealTick = remember { mutableStateOf(0) }
+    val apiOrigin = remember { com.movie.app.best.data.config.RemoteConfig.apiOrigin() }
     val pinnedPrefix = "https://www.youtube.com/embed/$youtubeId"
-    AndroidView(
-        modifier = modifier,
-        factory = { ctx ->
-            WebView(ctx).apply {
-                layoutParams = ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
-                settings.javaScriptEnabled = true
-                settings.mediaPlaybackRequiresUserGesture = false
-                settings.domStorageEnabled = true
-                settings.javaScriptCanOpenWindowsAutomatically = false
-                settings.setSupportMultipleWindows(false)
-                settings.userAgentString = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36"
-                // Pin to this single video: block every navigation/window that would
-                // leave the embed (channel logo, video links, "Watch on YouTube", etc.).
-                webViewClient = object : WebViewClient() {
-                    override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                        val url = request?.url?.toString() ?: return true
-                        return !isPinnedTarget(url, pinnedPrefix)
-                    }
 
-                    @Deprecated("Deprecated in Java")
-                    override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
-                        return url == null || !isPinnedTarget(url, pinnedPrefix)
+    val js: (String) -> Unit = { code -> webViewRef.value?.evaluateJavascript(code, null) }
+    val reveal: () -> Unit = {
+        ui.showControls = true
+        revealTick.value++
+    }
+
+    LaunchedEffect(ui.showControls, revealTick.value) {
+        if (ui.showControls) {
+            delay(3000)
+            ui.showControls = false
+        }
+    }
+
+    Box(modifier = modifier.background(Color.Black)) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                WebView(ctx).apply {
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                    settings.javaScriptEnabled = true
+                    settings.mediaPlaybackRequiresUserGesture = false
+                    settings.domStorageEnabled = true
+                    settings.javaScriptCanOpenWindowsAutomatically = false
+                    settings.setSupportMultipleWindows(false)
+                    settings.setSupportZoom(false)
+                    settings.builtInZoomControls = false
+                    settings.userAgentString =
+                        "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36"
+                    isVerticalScrollBarEnabled = false
+                    isHorizontalScrollBarEnabled = false
+                    setBackgroundColor(android.graphics.Color.BLACK)
+                    addJavascriptInterface(
+                        TrailerBridge(ui, Handler(Looper.getMainLooper())),
+                        "AndroidBridge"
+                    )
+                    webViewClient = object : WebViewClient() {
+                        override fun shouldOverrideUrlLoading(
+                            view: WebView?,
+                            request: WebResourceRequest?
+                        ): Boolean {
+                            val url = request?.url?.toString() ?: return true
+                            return !isPinnedTarget(url, pinnedPrefix)
+                        }
+
+                        @Deprecated("Deprecated in Java")
+                        override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+                            return url == null || !isPinnedTarget(url, pinnedPrefix)
+                        }
                     }
+                    webChromeClient = object : WebChromeClient() {
+                        override fun onCreateWindow(
+                            view: WebView?,
+                            isDialog: Boolean,
+                            isUserGesture: Boolean,
+                            resultMsg: Message?
+                        ): Boolean = false
+                    }
+                    loadDataWithBaseURL(
+                        apiOrigin + "/",
+                        buildTrailerHtml(youtubeId, apiOrigin),
+                        "text/html",
+                        "UTF-8",
+                        null
+                    )
+                    webViewRef.value = this
                 }
-                webChromeClient = object : WebChromeClient() {
-                    override fun onCreateWindow(
-                        view: WebView?,
-                        isDialog: Boolean,
-                        isUserGesture: Boolean,
-                        resultMsg: Message?
-                    ): Boolean = false
-                }
-                val html = """<!DOCTYPE html>
-<html>
-<head>
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="strict-origin-when-cross-origin">
-<style>
-*{margin:0;padding:0;box-sizing:border-box}
-html,body{width:100%;height:100%;background:#000;overflow:hidden}
-iframe{width:100%;height:100%;border:0}
-</style>
-</head>
-<body>
-<iframe src="https://www.youtube.com/embed/$youtubeId?autoplay=1&playsinline=1&rel=0"
-frameborder="0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen
-referrerpolicy="strict-origin-when-cross-origin"></iframe>
-</body>
-</html>""".trimIndent()
-                loadDataWithBaseURL(
-                    com.movie.app.best.data.config.RemoteConfig.apiOrigin() + "/",
-                    html, "text/html", "UTF-8", null
+            },
+            onRelease = {
+                webViewRef.value = null
+                it.destroy()
+            }
+        )
+
+        // Gesture layer: invisible, consumes every touch so the YouTube iframe
+        // never sees a tap and can never show its own controls. Left/right halves
+        // detect double-tap to seek; a single tap toggles play/pause.
+        Row(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onTap = {
+                                js("ytToggle()")
+                                reveal()
+                            },
+                            onDoubleTap = {
+                                js("ytSeekBy(-10)")
+                                reveal()
+                            }
+                        )
+                    }
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onTap = {
+                                js("ytToggle()")
+                                reveal()
+                            },
+                            onDoubleTap = {
+                                js("ytSeekBy(10)")
+                                reveal()
+                            }
+                        )
+                    }
+            )
+        }
+
+        if (!isFullscreen) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .padding(8.dp)
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.5f))
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    tint = Color.White
                 )
             }
         }
-    )
+        IconButton(
+            onClick = onToggleFullscreen,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .statusBarsPadding()
+                .padding(8.dp)
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.5f))
+        ) {
+            Icon(
+                imageVector = if (isFullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
+                contentDescription = if (isFullscreen) "Exit Fullscreen" else "Fullscreen",
+                tint = Color.White,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+
+        AnimatedVisibility(
+            visible = ui.showControls,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter)
+        ) {
+            TrailerControls(
+                ui = ui,
+                onTogglePlay = {
+                    js("ytToggle()")
+                    reveal()
+                },
+                onSeek = { sec -> js("ytSeekTo($sec)") },
+                onInteract = { reveal() }
+            )
+        }
+    }
+}
+
+@Composable
+private fun TrailerControls(
+    ui: TrailerPlayerUiState,
+    onTogglePlay: () -> Unit,
+    onSeek: (Float) -> Unit,
+    onInteract: () -> Unit
+) {
+    val dur = ui.durationSec
+    val shown = if (ui.dragging) ui.dragValue else ui.currentSec.coerceIn(0f, if (dur > 0f) dur else 0f)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.8f))
+                )
+            )
+            .padding(start = 10.dp, end = 10.dp, top = 28.dp, bottom = 6.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(
+                onClick = onTogglePlay,
+                modifier = Modifier.size(40.dp)
+            ) {
+                Icon(
+                    imageVector = if (ui.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = if (ui.isPlaying) "Pause" else "Play",
+                    tint = Color.White,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+            Text(
+                text = formatTime(shown),
+                color = Color.White,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(horizontal = 6.dp)
+            )
+            if (dur > 0.5f) {
+                Slider(
+                    value = shown.coerceIn(0f, dur),
+                    onValueChange = { v ->
+                        ui.dragging = true
+                        ui.dragValue = v
+                        onInteract()
+                    },
+                    onValueChangeFinished = {
+                        val v = ui.dragValue
+                        ui.dragging = false
+                        onSeek(v)
+                    },
+                    valueRange = 0f..dur,
+                    colors = SliderDefaults.colors(
+                        thumbColor = Color.White,
+                        activeTrackColor = Color.White,
+                        inactiveTrackColor = Color.White.copy(alpha = 0.3f)
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 4.dp)
+                )
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
+            }
+            Text(
+                text = formatTime(dur),
+                color = Color.White,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(horizontal = 6.dp)
+            )
+        }
+    }
+}
+
+private fun formatTime(seconds: Float): String {
+    val t = seconds.toInt().coerceAtLeast(0)
+    return String.format(java.util.Locale.US, "%d:%02d", t / 60, t % 60)
+}
+
+private fun buildTrailerHtml(youtubeId: String, origin: String): String {
+    val vid = youtubeId.replace("\\", "").replace("'", "").replace("\"", "")
+    val org = origin.replace("'", "").replace("\"", "")
+    return """
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="referrer" content="origin">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;background:#000;overflow:hidden}
+#yt{position:absolute;inset:0;width:100%;height:100%}
+#yt iframe{width:100%;height:100%;border:0}
+</style>
+</head>
+<body>
+<div id="yt"></div>
+<script>
+var player = null;
+function onYouTubeIframeAPIReady() {
+  player = new YT.Player('yt', {
+    width: '100%', height: '100%',
+    videoId: '$vid',
+    playerVars: {
+      controls: 0, autoplay: 1, loop: 0, playsinline: 1,
+      disablekb: 1, rel: 0, modestbranding: 1,
+      iv_load_policy: 3, fs: 0, enablejsapi: 1, origin: '$org'
+    },
+    events: {
+      onReady: function (e) { try { e.target.playVideo(); } catch (x) {} },
+      onStateChange: function (e) {
+        try { AndroidBridge.onState('' + e.data); } catch (x) {}
+        if (e.data === 0) { try { e.target.seekTo(0, true); e.target.pauseVideo(); } catch (x) {} }
+      }
+    }
+  });
+  setInterval(function () {
+    if (!player || !player.getPlayerState) return;
+    try {
+      AndroidBridge.onTick(JSON.stringify({
+        c: player.getCurrentTime(),
+        d: player.getDuration(),
+        s: player.getPlayerState()
+      }));
+    } catch (x) {}
+  }, 500);
+}
+function ytToggle() {
+  if (!player) return;
+  var s = player.getPlayerState();
+  if (s === 1) player.pauseVideo(); else player.playVideo();
+}
+function ytSeekTo(t) { if (player) player.seekTo(t, true); }
+function ytSeekBy(d) { if (player) player.seekTo(player.getCurrentTime() + d, true); }
+</script>
+<script src="https://www.youtube.com/iframe_api"></script>
+</body>
+</html>
+""".trimIndent()
 }
 
 /** Allow only the one embed being played (plus inert about:/data: frames); block everything else. */
