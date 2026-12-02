@@ -2,8 +2,10 @@ package com.movie.app.best.ui.screens.player
 
 import android.annotation.SuppressLint
 import android.content.pm.ActivityInfo
+import android.os.Message
 import android.view.ViewGroup
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -128,42 +131,6 @@ fun YoutubeTrailerScreen(
             .fillMaxSize()
             .background(AppBlack)
     ) {
-        if (!isFullscreen) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = {
-                        activity?.let { ImmersiveMode.exit(it) }
-                        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                        onBackClick()
-                    },
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.5f))
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = Color.White
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    text = title,
-                    color = Color.White,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-
         Box(
             modifier = if (isFullscreen)
                 Modifier.fillMaxSize()
@@ -177,10 +144,33 @@ fun YoutubeTrailerScreen(
                 youtubeId = youtubeId,
                 modifier = Modifier.fillMaxSize()
             )
+            if (!isFullscreen) {
+                IconButton(
+                    onClick = {
+                        activity?.let { ImmersiveMode.exit(it) }
+                        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                        onBackClick()
+                    },
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .statusBarsPadding()
+                        .padding(8.dp)
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.5f))
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = Color.White
+                    )
+                }
+            }
             IconButton(
                 onClick = { if (isFullscreen) exitFullscreen() else enterFullscreen() },
                 modifier = Modifier
                     .align(Alignment.TopEnd)
+                    .statusBarsPadding()
                     .padding(8.dp)
                     .size(36.dp)
                     .clip(CircleShape)
@@ -676,6 +666,7 @@ private fun YoutubeWebView(
     youtubeId: String,
     modifier: Modifier = Modifier
 ) {
+    val pinnedPrefix = "https://www.youtube.com/embed/$youtubeId"
     AndroidView(
         modifier = modifier,
         factory = { ctx ->
@@ -687,9 +678,30 @@ private fun YoutubeWebView(
                 settings.javaScriptEnabled = true
                 settings.mediaPlaybackRequiresUserGesture = false
                 settings.domStorageEnabled = true
+                settings.javaScriptCanOpenWindowsAutomatically = false
+                settings.setSupportMultipleWindows(false)
                 settings.userAgentString = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36"
-                webViewClient = WebViewClient()
-                webChromeClient = WebChromeClient()
+                // Pin to this single video: block every navigation/window that would
+                // leave the embed (channel logo, video links, "Watch on YouTube", etc.).
+                webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                        val url = request?.url?.toString() ?: return true
+                        return !isPinnedTarget(url, pinnedPrefix)
+                    }
+
+                    @Deprecated("Deprecated in Java")
+                    override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+                        return url == null || !isPinnedTarget(url, pinnedPrefix)
+                    }
+                }
+                webChromeClient = object : WebChromeClient() {
+                    override fun onCreateWindow(
+                        view: WebView?,
+                        isDialog: Boolean,
+                        isUserGesture: Boolean,
+                        resultMsg: Message?
+                    ): Boolean = false
+                }
                 val html = """<!DOCTYPE html>
 <html>
 <head>
@@ -714,4 +726,12 @@ referrerpolicy="strict-origin-when-cross-origin"></iframe>
             }
         }
     )
+}
+
+/** Allow only the one embed being played (plus inert about:/data: frames); block everything else. */
+private fun isPinnedTarget(url: String, pinnedPrefix: String): Boolean {
+    if (url.startsWith("about:") || url.startsWith("data:")) return true
+    if (!url.startsWith(pinnedPrefix)) return false
+    val rest = url.removePrefix(pinnedPrefix)
+    return rest.isEmpty() || rest.startsWith("?") || rest.startsWith("/") || rest.startsWith("#")
 }
