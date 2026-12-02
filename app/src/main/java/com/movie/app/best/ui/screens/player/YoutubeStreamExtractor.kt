@@ -33,6 +33,7 @@ data class YoutubeStreams(
     val videoOnlyUrl: String?,
     val audioOnlyUrl: String?,
     val qualities: List<Int> = emptyList(),
+    val title: String? = null,
 ) {
     val playable: Boolean
         get() = mpdXml != null || progressiveUrl != null ||
@@ -133,6 +134,7 @@ object YoutubeStreamExtractor {
             videoOnlyUrl = singleVideo?.url,
             audioOnlyUrl = audioOnly?.url,
             qualities = videoStreams.map { it.height },
+            title = info.name,
         )
     }
 

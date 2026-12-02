@@ -21,6 +21,10 @@ object Media3TrackMappers {
             .filter { it.type == C.TRACK_TYPE_VIDEO }
             .forEach { group ->
                 for (i in 0 until group.length) {
+                    // Only surface qualities this device can actually decode (codec /
+                    // resolution support comes from the renderer). Shared by every player,
+                    // so a device without AV1 never lists 4K while an AV1 phone still does.
+                    if (!group.isTrackSupported(i)) continue
                     val h = group.getTrackFormat(i).height
                     if (h > 0) heights.add(h)
                 }

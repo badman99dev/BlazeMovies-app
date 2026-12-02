@@ -98,6 +98,7 @@ import com.movie.app.best.ui.components.CastFrameYellow
 import com.movie.app.best.ui.theme.AppBlack
 import com.movie.app.best.util.FullscreenPlayerState
 import com.movie.app.best.util.ImmersiveMode
+import com.movie.app.best.util.truncateForDisplay
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -773,7 +774,7 @@ private fun TrailerPlayer(
         is TrailerLoadState.Ready -> NativeTrailerPlayer(
             streams = s.streams,
             mpdUri = s.mpdUri,
-            title = title,
+            title = (s.streams.title ?: title).truncateForDisplay(45),
             isFullscreen = isFullscreen,
             onBack = onBack,
             onToggleFullscreen = onToggleFullscreen,
