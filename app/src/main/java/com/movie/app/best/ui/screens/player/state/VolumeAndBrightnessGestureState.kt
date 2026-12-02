@@ -27,7 +27,7 @@ fun rememberVolumeAndBrightnessGestureState(
     brightnessGestureSensitivity: Float,
 ): VolumeAndBrightnessGestureState {
     val coroutineScope = rememberCoroutineScope()
-    return remember(volumeState, brightnessState) {
+    return remember(volumeState, brightnessState, enableVolumeGesture, enableBrightnessGesture) {
         VolumeAndBrightnessGestureState(
             volumeState = volumeState,
             brightnessState = brightnessState,

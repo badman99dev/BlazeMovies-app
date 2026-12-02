@@ -21,7 +21,7 @@ fun rememberSeekGestureState(
     sensitivity: Float = 0.5f,
     isLive: Boolean = false,
 ): SeekGestureState {
-    return remember(player, isLive) { SeekGestureState(player, enableSeekGesture, sensitivity, isLive) }
+    return remember(player, isLive, enableSeekGesture) { SeekGestureState(player, enableSeekGesture, sensitivity, isLive) }
 }
 
 @Stable

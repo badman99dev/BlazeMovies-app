@@ -828,16 +828,28 @@ private fun NativeTrailerPlayer(
             .setUserAgent(TRAILER_USER_AGENT)
         val dsFactory = DefaultDataSource.Factory(context, okFactory)
 
+        val subtitleConfigurations = streams.subtitles.map { sub ->
+            MediaItem.SubtitleConfiguration.Builder(Uri.parse(sub.url))
+                .setMimeType(sub.mimeType)
+                .setLanguage(sub.language)
+                .setLabel(sub.label)
+                .build()
+        }
+        fun mediaItem(uri: String): MediaItem = MediaItem.Builder()
+            .setUri(uri)
+            .setSubtitleConfigurations(subtitleConfigurations)
+            .build()
+
         // The synthesized MPD is a single source holding every video rendition +
         // the original audio only, so the advanced player's own Quality picker
         // lists all heights and switches between them natively.
         val mediaSource: MediaSource = when {
             mpdUri != null ->
-                DashMediaSource.Factory(dsFactory).createMediaSource(MediaItem.fromUri(mpdUri))
+                DashMediaSource.Factory(dsFactory).createMediaSource(mediaItem(mpdUri))
 
             streams.videoOnlyUrl != null && streams.audioOnlyUrl != null -> {
                 val video = ProgressiveMediaSource.Factory(dsFactory)
-                    .createMediaSource(MediaItem.fromUri(streams.videoOnlyUrl))
+                    .createMediaSource(mediaItem(streams.videoOnlyUrl))
                 val audio = ProgressiveMediaSource.Factory(dsFactory)
                     .createMediaSource(MediaItem.fromUri(streams.audioOnlyUrl))
                 MergingMediaSource(video, audio)
@@ -845,7 +857,7 @@ private fun NativeTrailerPlayer(
 
             else -> {
                 val url = streams.progressiveUrl ?: streams.videoOnlyUrl ?: streams.audioOnlyUrl ?: ""
-                ProgressiveMediaSource.Factory(dsFactory).createMediaSource(MediaItem.fromUri(url))
+                ProgressiveMediaSource.Factory(dsFactory).createMediaSource(mediaItem(url))
             }
         }
 
@@ -853,7 +865,7 @@ private fun NativeTrailerPlayer(
             context = context,
             mediaSourceFactory = DefaultMediaSourceFactory(dsFactory),
             playWhenReady = true,
-            disableSubtitles = true
+            disableSubtitles = false
         )
         player.repeatMode = Player.REPEAT_MODE_OFF
         player.setMediaSource(mediaSource)
