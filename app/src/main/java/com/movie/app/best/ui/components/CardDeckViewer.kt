@@ -1,5 +1,6 @@
 package com.movie.app.best.ui.components
 
+import android.graphics.Bitmap
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,12 +46,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -60,6 +62,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import coil.size.Size
+import coil.transform.Transformation
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -67,14 +72,23 @@ import kotlin.math.hypot
 private const val DECK_WINDOW = 6
 private const val FAN_STEP_DP = 30f
 private const val FAN_SCALE_STEP = 0.055f
+private const val FILL_DECODE_PX = 128
+private const val FILL_BLUR_RADIUS = 8
+private const val BLUR_DECODE_PX = 80
+private const val BLUR_RADIUS = 7
+private const val THROW_DISTANCE = 2800f
+
+private val TOUCH_PAD = 26.dp
 
 /**
  * Centered, left-fanned card deck.
  *
- * - one finger drag / throw (any direction) advances to the next card
+ * - one finger drag on the card (with a generous touch margin) throws it: the
+ *   release point is compared against the press origin and the card leaves on the
+ *   dominant axis. No guessing, no velocity heuristics.
  * - two fingers pinch-zoom / pan the whole card
  * - double-tap toggles zoom
- * - tapping the dimmed area outside the cards dismisses
+ * - a clean tap on the dimmed area dismisses; a drag on the dimmed area does nothing
  * - the deck stops at the last card (no looping)
  */
 @Composable
@@ -87,7 +101,11 @@ fun CardDeckViewer(
     if (items.isEmpty()) return
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+            dismissOnClickOutside = false
+        )
     ) {
         DeckOverlay(title = title, items = items, shouldBlur = shouldBlur, onDismiss = onDismiss)
     }
@@ -108,7 +126,7 @@ private fun DeckOverlay(
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.78f))
+                .background(Color.Black.copy(alpha = 0.8f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
@@ -119,7 +137,8 @@ private fun DeckOverlay(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 6.dp),
+                    .statusBarsPadding()
+                    .padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onDismiss) {
@@ -155,9 +174,9 @@ private fun DeckOverlay(
                     .weight(1f),
                 contentAlignment = Alignment.Center
             ) {
-                val cardW: Dp = (maxWidth - 46.dp).coerceAtMost(258.dp)
+                val cardW: Dp = (maxWidth - 30.dp).coerceAtMost(330.dp)
                 val shotH: Dp = cardW * (9f / 16f)
-                val cardH: Dp = shotH + 50.dp
+                val cardH: Dp = shotH + 54.dp
                 val end = (start + DECK_WINDOW).coerceAtMost(total)
                 for (i in (end - 1) downTo start) {
                     key(i) {
@@ -249,10 +268,8 @@ private fun DeckCardSlot(
                 }
 
                 var multi = false
-                var moved = false
-                var totalDx = 0f
-                var totalDy = 0f
-                var last = down.position
+                val origin = down.position
+                var current = down.position
                 val slop = viewConfiguration.touchSlop
 
                 while (true) {
@@ -274,19 +291,15 @@ private fun DeckCardSlot(
                         event.changes.forEach { if (it.pressed) it.consume() }
                     } else if (!multi) {
                         val change = event.changes.firstOrNull { it.id == down.id }
-                        if (change != null && change.position != last) {
-                            val dx = change.position.x - last.x
-                            val dy = change.position.y - last.y
-                            last = change.position
-                            totalDx += dx
-                            totalDy += dy
-                            if (abs(totalDx) > slop || abs(totalDy) > slop) moved = true
+                        if (change != null) {
+                            current = change.position
                             if (zoomScale > 1.02f) {
-                                zoomTx += dx
-                                zoomTy += dy
+                                zoomTx += current.x - origin.x
+                                zoomTy += current.y - origin.y
                             } else {
-                                offsetX += dx
-                                offsetY += dy
+                                // trace the finger: offset is measured straight from the origin
+                                offsetX = current.x - origin.x
+                                offsetY = current.y - origin.y
                             }
                             change.consume()
                         }
@@ -294,7 +307,12 @@ private fun DeckCardSlot(
                     if (event.changes.none { it.pressed }) break
                 }
 
-                if (!multi && !moved) {
+                val totalDx = current.x - origin.x
+                val totalDy = current.y - origin.y
+                val dist = hypot(totalDx, totalDy)
+
+                if (!multi && dist < slop) {
+                    // clean tap: double-tap toggles zoom
                     val now = System.currentTimeMillis()
                     if (now - lastTap < 320L) {
                         lastTap = 0L
@@ -315,11 +333,12 @@ private fun DeckCardSlot(
                 } else if (!multi && zoomScale <= 1.02f) {
                     val adx = abs(totalDx)
                     val ady = abs(totalDy)
-                    if (moved && (adx > 80f || ady > 80f) && canThrow) {
+                    if (dist > slop && canThrow) {
+                        // release point vs origin decides the side — no guessing
                         busy = true
                         val dirX = if (adx >= ady) (if (totalDx < 0f) -1f else 1f) else 0f
                         val dirY = if (adx < ady) (if (totalDy < 0f) -1f else 1f) else 0f
-                        animateOffsets(dirX * 2600f, dirY * 2600f, tween(230), onEnd = onThrown)
+                        animateOffsets(dirX * THROW_DISTANCE, dirY * THROW_DISTANCE, tween(230), onEnd = onThrown)
                     } else {
                         animateOffsets(0f, 0f, spring())
                     }
@@ -337,38 +356,45 @@ private fun DeckCardSlot(
 
     Box(
         Modifier
-            .width(cardW)
-            .height(cardH)
-            .graphicsLayer {
-                if (isFront && zoomScale > 1.02f) {
-                    translationX = zoomTx
-                    translationY = zoomTy
-                    scaleX = zoomScale
-                    scaleY = zoomScale
-                } else {
-                    translationX = -animatedP * stepPx + (if (isFront) offsetX else 0f)
-                    translationY = if (isFront) offsetY else 0f
-                    rotationZ = if (isFront) (offsetX * 0.05f).coerceIn(-12f, 12f) else 0f
-                    scaleX = baseScale
-                    scaleY = baseScale
-                    alpha = if (isFront) {
-                        val d = hypot(offsetX, offsetY)
-                        1f - (d / 500f).coerceAtMost(0.6f)
+            .width(cardW + TOUCH_PAD * 2)
+            .height(cardH + TOUCH_PAD * 2)
+            .then(frontGesture),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            Modifier
+                .width(cardW)
+                .height(cardH)
+                .graphicsLayer {
+                    if (isFront && zoomScale > 1.02f) {
+                        translationX = zoomTx
+                        translationY = zoomTy
+                        scaleX = zoomScale
+                        scaleY = zoomScale
                     } else {
-                        (1f - animatedP * 0.11f).coerceAtLeast(0.4f)
+                        translationX = -animatedP * stepPx + (if (isFront) offsetX else 0f)
+                        translationY = if (isFront) offsetY else 0f
+                        rotationZ = if (isFront) (offsetX * 0.035f).coerceIn(-9f, 9f) else 0f
+                        scaleX = baseScale
+                        scaleY = baseScale
+                        alpha = if (isFront) {
+                            val d = hypot(offsetX, offsetY)
+                            1f - (d / 640f).coerceAtMost(0.6f)
+                        } else {
+                            (1f - animatedP * 0.11f).coerceAtLeast(0.4f)
+                        }
                     }
                 }
-            }
-            .then(frontGesture)
-    ) {
-        MediaCardContent(
-            url = url,
-            displayIndex = displayIndex,
-            total = total,
-            shouldBlur = shouldBlur,
-            shotH = shotH,
-            modifier = Modifier.fillMaxSize()
-        )
+        ) {
+            MediaCardContent(
+                url = url,
+                displayIndex = displayIndex,
+                total = total,
+                shouldBlur = shouldBlur,
+                shotH = shotH,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
     }
 }
 
@@ -381,6 +407,30 @@ private fun MediaCardContent(
     shotH: Dp,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    // Pre-blurred, tiny decodes. This keeps RenderEffect (Modifier.blur) off the
+    // moving card, which is what produced the trailing "ghost clone" artifacts.
+    val fillModel = remember(url, context) {
+        ImageRequest.Builder(context)
+            .data(url)
+            .size(FILL_DECODE_PX)
+            .transformations(BoxBlurTransformation(FILL_BLUR_RADIUS))
+            .build()
+    }
+    val fitModel = remember(url, shouldBlur, context) {
+        if (shouldBlur) {
+            ImageRequest.Builder(context)
+                .data(url)
+                .size(BLUR_DECODE_PX)
+                .transformations(BoxBlurTransformation(BLUR_RADIUS))
+                .build()
+        } else {
+            ImageRequest.Builder(context)
+                .data(url)
+                .build()
+        }
+    }
+
     Column(
         modifier
             .clip(RoundedCornerShape(16.dp))
@@ -393,21 +443,17 @@ private fun MediaCardContent(
                 .height(shotH)
         ) {
             AsyncImage(
-                model = url,
+                model = fillModel,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .blur(26.dp)
+                modifier = Modifier.fillMaxSize()
             )
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.25f)))
             AsyncImage(
-                model = url,
+                model = fitModel,
                 contentDescription = "Screenshot",
                 contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(if (shouldBlur) Modifier.blur(18.dp) else Modifier)
+                modifier = Modifier.fillMaxSize()
             )
             if (shouldBlur) {
                 BlurOverlay(shouldBlur = true, modifier = Modifier.fillMaxSize())
@@ -416,7 +462,7 @@ private fun MediaCardContent(
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(50.dp)
+                .height(54.dp)
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -443,5 +489,57 @@ private fun MediaCardContent(
                 )
             }
         }
+    }
+}
+
+/**
+ * Cheap box blur applied once per image on a downscaled bitmap, so nothing heavy
+ * runs on the UI thread and the result is memory-cached by Coil.
+ */
+private class BoxBlurTransformation(private val radius: Int) : Transformation {
+    override val cacheKey: String = "boxBlur:$radius"
+
+    override suspend fun transform(input: Bitmap, size: Size): Bitmap {
+        val r = radius
+        val w = input.width
+        val h = input.height
+        if (r < 1 || w < 2 || h < 2) return input
+
+        val src = IntArray(w * h)
+        input.getPixels(src, 0, w, 0, 0, w, h)
+        val dst = IntArray(w * h)
+
+        for (y in 0 until h) {
+            val y0 = (y - r).coerceAtLeast(0)
+            val y1 = (y + r).coerceAtMost(h - 1)
+            for (x in 0 until w) {
+                val x0 = (x - r).coerceAtLeast(0)
+                val x1 = (x + r).coerceAtMost(w - 1)
+                var a = 0
+                var rr = 0
+                var gg = 0
+                var bb = 0
+                var n = 0
+                var yy = y0
+                while (yy <= y1) {
+                    var xx = x0
+                    while (xx <= x1) {
+                        val c = src[yy * w + xx]
+                        a += (c ushr 24) and 0xFF
+                        rr += (c ushr 16) and 0xFF
+                        gg += (c ushr 8) and 0xFF
+                        bb += c and 0xFF
+                        n++
+                        xx++
+                    }
+                    yy++
+                }
+                dst[y * w + x] = ((a / n) shl 24) or ((rr / n) shl 16) or ((gg / n) shl 8) or (bb / n)
+            }
+        }
+
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        out.setPixels(dst, 0, w, 0, 0, w, h)
+        return out
     }
 }

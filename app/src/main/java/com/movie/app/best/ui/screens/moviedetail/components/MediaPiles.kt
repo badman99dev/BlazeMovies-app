@@ -102,7 +102,7 @@ private fun MediaPile(
     val count = previews.size
     Box(
         modifier
-            .height(158.dp)
+            .height(178.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(Brush.verticalGradient(listOf(Color(0xFF17171E), Color(0xFF0B0B0F))))
             .border(1.dp, Color(0xFF232329), RoundedCornerShape(16.dp))
@@ -111,18 +111,18 @@ private fun MediaPile(
         Box(
             Modifier
                 .fillMaxSize()
-                .padding(bottom = 26.dp),
+                .padding(bottom = 28.dp),
             contentAlignment = Alignment.Center
         ) {
             val n = minOf(3, previews.size)
             for (k in 0 until n) {
                 val rot = (k - (n - 1) / 2f) * 7f
-                val dxDp = (k - (n - 1) / 2f) * 14f
+                val dxDp = (k - (n - 1) / 2f) * 16f
                 MiniStill(
                     url = previews[k],
                     shouldBlur = shouldBlur,
                     modifier = Modifier
-                        .fillMaxWidth(0.74f)
+                        .fillMaxWidth(0.78f)
                         .aspectRatio(16f / 9f)
                         .zIndex(10f - k)
                         .graphicsLayer {
@@ -134,7 +134,7 @@ private fun MediaPile(
             if (n == 0) {
                 Box(
                     Modifier
-                        .fillMaxWidth(0.74f)
+                        .fillMaxWidth(0.78f)
                         .aspectRatio(16f / 9f)
                         .clip(RoundedCornerShape(11.dp))
                         .background(Color(0xFF111116))
