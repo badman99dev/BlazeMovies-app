@@ -107,6 +107,7 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
     }
     buildFeatures {
         compose = true
@@ -157,6 +158,12 @@ dependencies {
 
     // Cloudflare bypass solver (on-device cf_clearance acquisition)
     implementation(libs.cflib)
+
+    // On-device YouTube stream extraction (native direct-stream trailer player)
+    implementation(libs.newpipe.extractor)
+
+    // Java 8+ API desugaring (required by NewPipeExtractor on minSdk 24)
+    coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
     
     // Image loading
     implementation(libs.coil.compose)

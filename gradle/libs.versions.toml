@@ -28,6 +28,8 @@ googleServices = "4.4.2"
 lottieCompose = "6.4.0"
 acra = "5.11.3"
 markdown = "0.7.0"
+desugarJdkLibs = "2.1.4"
+newpipeExtractor = "v0.27.1"
 
 [libraries]
 accompanist-placeholder = { module = "com.google.accompanist:accompanist-placeholder", version.ref = "accompanistPlaceholder" }
@@ -81,6 +83,8 @@ acra-toast = { module = "ch.acra:acra-toast", version.ref = "acra" }
 acra-dialog = { module = "ch.acra:acra-dialog", version.ref = "acra" }
 markdown = { module = "com.github.jeziellago:compose-markdown", version.ref = "markdown" }
 google-services = { module = "com.google.gms:google-services", version.ref = "googleServices" }
+desugar-jdk-libs-nio = { module = "com.android.tools:desugar_jdk_libs_nio", version.ref = "desugarJdkLibs" }
+newpipe-extractor = { module = "com.github.teamnewpipe:NewPipeExtractor", version.ref = "newpipeExtractor" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

@@ -1,6 +1,7 @@
 package com.movie.app.best.ui.screens.player
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.pm.ActivityInfo
 import android.os.Handler
 import android.os.Looper
@@ -12,6 +13,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -21,6 +23,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,8 +34,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -73,14 +77,29 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.movie.app.best.data.model.ImdbCredit
 import com.movie.app.best.data.model.ImdbTitleDetails
+import com.movie.app.best.ui.components.BlazeBufferingIndicator
 import com.movie.app.best.ui.components.CastFrameYellow
 import com.movie.app.best.ui.theme.AppBlack
 import com.movie.app.best.util.FullscreenPlayerState
 import com.movie.app.best.util.ImmersiveMode
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 @Composable
 fun YoutubeTrailerScreen(
@@ -146,6 +165,14 @@ fun YoutubeTrailerScreen(
             .fillMaxSize()
             .background(AppBlack)
     ) {
+        if (!isFullscreen) {
+            Spacer(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsTopHeight(WindowInsets.statusBars)
+                    .background(Color.Black)
+            )
+        }
         Box(
             modifier = if (isFullscreen)
                 Modifier.fillMaxSize()
@@ -682,9 +709,296 @@ private class TrailerBridge(
     }
 }
 
-@SuppressLint("SetJavaScriptEnabled")
+private sealed interface TrailerLoadState {
+    data object Loading : TrailerLoadState
+    data class Ready(val streams: YoutubeStreams) : TrailerLoadState
+    data object Failed : TrailerLoadState
+}
+
+private const val TRAILER_USER_AGENT =
+    "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36"
+
+/**
+ * Trailer entry point: resolves direct googlevideo URLs on-device (NewPipeExtractor)
+ * and plays them in a fully native, chrome-free ExoPlayer. If extraction fails
+ * (age/region restricted, bot check), it silently falls back to the official
+ * YouTube embed WebView so the trailer always plays.
+ */
 @Composable
 private fun TrailerPlayer(
+    youtubeId: String,
+    isFullscreen: Boolean,
+    onBack: () -> Unit,
+    onToggleFullscreen: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var loadState by remember(youtubeId) { mutableStateOf<TrailerLoadState>(TrailerLoadState.Loading) }
+
+    LaunchedEffect(youtubeId) {
+        loadState = TrailerLoadState.Loading
+        val result = withContext(Dispatchers.IO) {
+            runCatching { YoutubeStreamExtractor.extract(youtubeId) }
+        }
+        loadState = result.fold(
+            onSuccess = { if (it.playable) TrailerLoadState.Ready(it) else TrailerLoadState.Failed },
+            onFailure = { TrailerLoadState.Failed }
+        )
+    }
+
+    when (val s = loadState) {
+        is TrailerLoadState.Loading -> TrailerLoadingOverlay(modifier)
+        is TrailerLoadState.Ready -> NativeTrailerPlayer(
+            streams = s.streams,
+            isFullscreen = isFullscreen,
+            onBack = onBack,
+            onToggleFullscreen = onToggleFullscreen,
+            modifier = modifier
+        )
+        is TrailerLoadState.Failed -> YoutubeEmbedPlayer(
+            youtubeId = youtubeId,
+            isFullscreen = isFullscreen,
+            onBack = onBack,
+            onToggleFullscreen = onToggleFullscreen,
+            modifier = modifier
+        )
+    }
+}
+
+@Composable
+private fun TrailerLoadingOverlay(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.background(Color.Black),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            BlazeBufferingIndicator(size = 52.dp)
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = "Finding trailer.....",
+                color = Color.White.copy(alpha = 0.85f),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium
+            )
+        }
+    }
+}
+
+@OptIn(UnstableApi::class)
+@Composable
+private fun NativeTrailerPlayer(
+    streams: YoutubeStreams,
+    isFullscreen: Boolean,
+    onBack: () -> Unit,
+    onToggleFullscreen: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val ui = remember { TrailerPlayerUiState() }
+    val exoPlayer = remember { mutableStateOf<ExoPlayer?>(null) }
+    val revealTick = remember { mutableStateOf(0) }
+    var buffering by remember { mutableStateOf(true) }
+
+    val reveal: () -> Unit = {
+        ui.showControls = true
+        revealTick.value++
+    }
+
+    LaunchedEffect(ui.showControls, revealTick.value) {
+        if (ui.showControls) {
+            delay(3000)
+            ui.showControls = false
+        }
+    }
+
+    DisposableEffect(streams) {
+        val okFactory = OkHttpDataSource.Factory(okhttp3.OkHttpClient.Builder().build())
+            .setUserAgent(TRAILER_USER_AGENT)
+        val dsFactory = DefaultDataSource.Factory(context, okFactory)
+
+        val mediaSource: MediaSource =
+            if (streams.videoOnlyUrl != null && streams.audioOnlyUrl != null) {
+                val video = ProgressiveMediaSource.Factory(dsFactory)
+                    .createMediaSource(MediaItem.fromUri(streams.videoOnlyUrl))
+                val audio = ProgressiveMediaSource.Factory(dsFactory)
+                    .createMediaSource(MediaItem.fromUri(streams.audioOnlyUrl))
+                MergingMediaSource(video, audio)
+            } else {
+                val url = streams.progressiveUrl ?: streams.videoOnlyUrl ?: streams.audioOnlyUrl ?: ""
+                ProgressiveMediaSource.Factory(dsFactory).createMediaSource(MediaItem.fromUri(url))
+            }
+
+        val player = PlayerFactory.build(
+            context = context,
+            mediaSourceFactory = DefaultMediaSourceFactory(dsFactory),
+            playWhenReady = true,
+            disableSubtitles = true
+        )
+        player.repeatMode = Player.REPEAT_MODE_OFF
+        player.setMediaSource(mediaSource)
+        player.prepare()
+        player.play()
+
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED) {
+                    player.seekTo(0)
+                    player.pause()
+                }
+            }
+        }
+        player.addListener(listener)
+        exoPlayer.value = player
+
+        onDispose {
+            player.removeListener(listener)
+            player.release()
+            exoPlayer.value = null
+        }
+    }
+
+    LaunchedEffect(exoPlayer.value) {
+        while (true) {
+            val p = exoPlayer.value ?: break
+            if (!ui.dragging) {
+                ui.currentSec = p.currentPosition.coerceAtLeast(0L) / 1000f
+                val d = p.duration
+                if (d > 0) ui.durationSec = d / 1000f
+                ui.isPlaying = p.isPlaying
+                buffering = p.playbackState == Player.STATE_BUFFERING
+            }
+            delay(500)
+        }
+    }
+
+    val togglePlay: () -> Unit = {
+        exoPlayer.value?.let { if (it.isPlaying) it.pause() else it.play() }
+        reveal()
+    }
+    val seekBy: (Long) -> Unit = { delta ->
+        exoPlayer.value?.let {
+            val dur = it.duration
+            val upper = if (dur > 0) dur else Long.MAX_VALUE
+            it.seekTo((it.currentPosition + delta).coerceIn(0L, upper))
+        }
+        reveal()
+    }
+
+    Box(modifier = modifier.background(Color.Black)) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                PlayerView(ctx).apply {
+                    useController = false
+                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    setShutterBackgroundColor(android.graphics.Color.BLACK)
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                }
+            },
+            update = { view -> view.player = exoPlayer.value }
+        )
+
+        if (buffering) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                BlazeBufferingIndicator(size = 52.dp)
+            }
+        }
+
+        // Gesture layer: consumes every touch. Single tap = play/pause;
+        // left half double-tap = -10s, right half double-tap = +10s.
+        Row(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onTap = { togglePlay() },
+                            onDoubleTap = { seekBy(-10_000L) }
+                        )
+                    }
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onTap = { togglePlay() },
+                            onDoubleTap = { seekBy(10_000L) }
+                        )
+                    }
+            )
+        }
+
+        TrailerOverlayButtons(
+            isFullscreen = isFullscreen,
+            onBack = onBack,
+            onToggleFullscreen = onToggleFullscreen
+        )
+
+        AnimatedVisibility(
+            visible = ui.showControls,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter)
+        ) {
+            TrailerControls(
+                ui = ui,
+                onTogglePlay = { togglePlay() },
+                onSeek = { sec -> exoPlayer.value?.seekTo((sec * 1000f).toLong()) },
+                onInteract = { reveal() }
+            )
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.TrailerOverlayButtons(
+    isFullscreen: Boolean,
+    onBack: () -> Unit,
+    onToggleFullscreen: () -> Unit
+) {
+    if (!isFullscreen) {
+        IconButton(
+            onClick = onBack,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(8.dp)
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.5f))
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = "Back",
+                tint = Color.White
+            )
+        }
+    }
+    IconButton(
+        onClick = onToggleFullscreen,
+        modifier = Modifier
+            .align(Alignment.TopEnd)
+            .padding(8.dp)
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.5f))
+    ) {
+        Icon(
+            imageVector = if (isFullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
+            contentDescription = if (isFullscreen) "Exit Fullscreen" else "Fullscreen",
+            tint = Color.White,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun YoutubeEmbedPlayer(
     youtubeId: String,
     isFullscreen: Boolean,
     onBack: () -> Unit,
@@ -818,7 +1132,6 @@ private fun TrailerPlayer(
                 onClick = onBack,
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .statusBarsPadding()
                     .padding(8.dp)
                     .size(40.dp)
                     .clip(CircleShape)
@@ -835,7 +1148,6 @@ private fun TrailerPlayer(
             onClick = onToggleFullscreen,
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .statusBarsPadding()
                 .padding(8.dp)
                 .size(36.dp)
                 .clip(CircleShape)
