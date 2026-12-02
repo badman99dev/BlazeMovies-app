@@ -131,6 +131,17 @@ android {
     }
 }
 
+configurations.all {
+    resolutionStrategy {
+        // Firebase's protolite-well-known-types ships the protobuf well-known types
+        // (com.google.protobuf.DescriptorProtos, ...). protobuf-javalite 4.36+ bundles
+        // the same classes → duplicate-class build failure. 4.26.1 is the proven 4.x
+        // release that coexists with Firebase (build + Firestore runtime) while still
+        // satisfying NewPipeExtractor's protobuf usage.
+        force("com.google.protobuf:protobuf-javalite:4.26.1")
+    }
+}
+
 dependencies {
     // Core Android dependencies
     implementation(libs.androidx.core.ktx)
