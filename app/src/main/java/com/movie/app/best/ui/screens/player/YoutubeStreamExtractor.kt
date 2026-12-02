@@ -9,22 +9,34 @@ import org.schabi.newpipe.extractor.StreamingService
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
+import org.schabi.newpipe.extractor.stream.AudioTrackType
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
  * Direct googlevideo URLs for one YouTube video, resolved on-device with
- * NewPipeExtractor. [videoOnlyUrl] + [audioOnlyUrl] are a DASH pair meant to be
- * merged; [progressiveUrl] is a single muxed stream and is the fallback.
+ * NewPipeExtractor.
+ *
+ * [mpdXml] is a synthesized DASH manifest containing every video-only rendition
+ * plus a single ORIGINAL audio rendition. Feeding it to ExoPlayer as one source
+ * lets the app's normal Quality picker list/switch all heights natively (the
+ * same trick the source-hub uses for movie/series playback).
+ *
+ * [progressiveUrl] is a single muxed MP4 fallback, and
+ * [videoOnlyUrl]/[audioOnlyUrl] is a single DASH pair fallback for the rare
+ * video where the full manifest could not be built.
  */
 data class YoutubeStreams(
+    val mpdXml: String?,
     val progressiveUrl: String?,
     val videoOnlyUrl: String?,
     val audioOnlyUrl: String?,
+    val qualities: List<Int> = emptyList(),
 ) {
     val playable: Boolean
-        get() = progressiveUrl != null || (videoOnlyUrl != null && audioOnlyUrl != null)
+        get() = mpdXml != null || progressiveUrl != null ||
+            (videoOnlyUrl != null && audioOnlyUrl != null)
 }
 
 /**
@@ -65,18 +77,50 @@ object YoutubeStreamExtractor {
         val service: StreamingService = NewPipe.getServiceByUrl(url)
         val info = StreamInfo.getInfo(service, url)
 
-        val videoOnly = info.videoOnlyStreams
+        // All video-only MPEG_4 renditions, best bitrate picked per height.
+        val videoStreams = info.videoOnlyStreams
             .asSequence()
             .filter { it.isUrl }
             .filter { it.getFormat() == MediaFormat.MPEG_4 }
-            .maxByOrNull { resolutionHeight(it.resolution) }
+            .filter {
+                it.height > 0 &&
+                    it.initStart >= 0 && it.initEnd >= 0 &&
+                    it.indexStart >= 0 && it.indexEnd >= 0
+            }
+            .groupBy { it.height }
+            .mapNotNull { (_, list) -> list.maxByOrNull { it.bitrate } }
+            .sortedByDescending { it.height }
 
-        val audioOnly = info.audioStreams
+        // Prefer the ORIGINAL audio track so YouTube's auto-dubbing / AI tracks
+        // are never selected; fall back to the best available M4A otherwise.
+        val audioStreams = info.audioStreams
             .asSequence()
             .filter { it.isUrl }
             .filter { it.getFormat() == MediaFormat.M4A }
-            .maxByOrNull { it.getAverageBitrate() }
+            .filter {
+                it.initStart >= 0 && it.initEnd >= 0 &&
+                    it.indexStart >= 0 && it.indexEnd >= 0
+            }
+            .toList()
+        val audioOnly = audioStreams
+            .filter { it.audioTrackType == AudioTrackType.ORIGINAL }
+            .ifEmpty { audioStreams }
+            .maxByOrNull { it.averageBitrate }
 
+        val mpdXml = if (videoStreams.isNotEmpty() && audioOnly != null) {
+            runCatching {
+                YoutubeDashMpdBuilder.build(
+                    videoStreams = videoStreams,
+                    audioStream = audioOnly,
+                    durationSeconds = info.duration,
+                )
+            }.getOrNull()
+        } else {
+            null
+        }
+
+        // Fallbacks when the full manifest could not be built.
+        val singleVideo = videoStreams.maxByOrNull { it.height }
         val progressive = info.videoStreams
             .asSequence()
             .filter { it.isUrl && !it.isVideoOnly }
@@ -84,9 +128,11 @@ object YoutubeStreamExtractor {
             .maxByOrNull { resolutionHeight(it.resolution) }
 
         return YoutubeStreams(
+            mpdXml = mpdXml,
             progressiveUrl = progressive?.url,
-            videoOnlyUrl = videoOnly?.url,
+            videoOnlyUrl = singleVideo?.url,
             audioOnlyUrl = audioOnly?.url,
+            qualities = videoStreams.map { it.height },
         )
     }
 

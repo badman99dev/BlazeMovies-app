@@ -3,6 +3,7 @@ package com.movie.app.best.ui.screens.player
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.ActivityInfo
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
@@ -84,12 +85,11 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
-import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.movie.app.best.data.model.ImdbCredit
 import com.movie.app.best.data.model.ImdbTitleDetails
@@ -98,6 +98,7 @@ import com.movie.app.best.ui.components.CastFrameYellow
 import com.movie.app.best.ui.theme.AppBlack
 import com.movie.app.best.util.FullscreenPlayerState
 import com.movie.app.best.util.ImmersiveMode
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -185,6 +186,7 @@ fun YoutubeTrailerScreen(
         ) {
             TrailerPlayer(
                 youtubeId = youtubeId,
+                title = title,
                 isFullscreen = isFullscreen,
                 onBack = {
                     activity?.let { ImmersiveMode.exit(it) }
@@ -712,36 +714,56 @@ private class TrailerBridge(
 
 private sealed interface TrailerLoadState {
     data object Loading : TrailerLoadState
-    data class Ready(val streams: YoutubeStreams) : TrailerLoadState
+    data class Ready(val streams: YoutubeStreams, val mpdUri: String?) : TrailerLoadState
     data object Failed : TrailerLoadState
 }
+
+private data class PreparedTrailer(val streams: YoutubeStreams, val mpdUri: String?)
 
 private const val TRAILER_USER_AGENT =
     "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36"
 
 /**
- * Trailer entry point: resolves direct googlevideo URLs on-device (NewPipeExtractor)
- * and plays them in a fully native, chrome-free ExoPlayer. If extraction fails
+ * Trailer entry point: resolves direct googlevideo URLs on-device (NewPipeExtractor),
+ * writes a synthetic multi-quality DASH manifest and plays it in the app's advanced
+ * player. The whole manifest is a single source, so the player's own Quality picker
+ * lists every height and switches between them natively. If extraction fails
  * (age/region restricted, bot check), it silently falls back to the official
  * YouTube embed WebView so the trailer always plays.
  */
 @Composable
 private fun TrailerPlayer(
     youtubeId: String,
+    title: String,
     isFullscreen: Boolean,
     onBack: () -> Unit,
     onToggleFullscreen: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     var loadState by remember(youtubeId) { mutableStateOf<TrailerLoadState>(TrailerLoadState.Loading) }
 
     LaunchedEffect(youtubeId) {
         loadState = TrailerLoadState.Loading
         val result = withContext(Dispatchers.IO) {
-            runCatching { YoutubeStreamExtractor.extract(youtubeId) }
+            runCatching {
+                val streams = YoutubeStreamExtractor.extract(youtubeId)
+                val mpdUri = streams.mpdXml?.let { xml ->
+                    runCatching {
+                        val dir = File(context.cacheDir, "trailer_mpd").apply { mkdirs() }
+                        val file = File(dir, "$youtubeId.mpd")
+                        file.writeText(xml)
+                        Uri.fromFile(file).toString()
+                    }.getOrNull()
+                }
+                PreparedTrailer(streams, mpdUri)
+            }
         }
         loadState = result.fold(
-            onSuccess = { if (it.playable) TrailerLoadState.Ready(it) else TrailerLoadState.Failed },
+            onSuccess = {
+                if (it.streams.playable) TrailerLoadState.Ready(it.streams, it.mpdUri)
+                else TrailerLoadState.Failed
+            },
             onFailure = { TrailerLoadState.Failed }
         )
     }
@@ -750,6 +772,8 @@ private fun TrailerPlayer(
         is TrailerLoadState.Loading -> TrailerLoadingOverlay(modifier)
         is TrailerLoadState.Ready -> NativeTrailerPlayer(
             streams = s.streams,
+            mpdUri = s.mpdUri,
+            title = title,
             isFullscreen = isFullscreen,
             onBack = onBack,
             onToggleFullscreen = onToggleFullscreen,
@@ -788,45 +812,41 @@ private fun TrailerLoadingOverlay(modifier: Modifier = Modifier) {
 @Composable
 private fun NativeTrailerPlayer(
     streams: YoutubeStreams,
+    mpdUri: String?,
+    title: String,
     isFullscreen: Boolean,
     onBack: () -> Unit,
     onToggleFullscreen: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val ui = remember { TrailerPlayerUiState() }
     val exoPlayer = remember { mutableStateOf<ExoPlayer?>(null) }
-    val revealTick = remember { mutableStateOf(0) }
-    var buffering by remember { mutableStateOf(true) }
 
-    val reveal: () -> Unit = {
-        ui.showControls = true
-        revealTick.value++
-    }
-
-    LaunchedEffect(ui.showControls, revealTick.value) {
-        if (ui.showControls) {
-            delay(3000)
-            ui.showControls = false
-        }
-    }
-
-    DisposableEffect(streams) {
+    DisposableEffect(streams, mpdUri) {
         val okFactory = OkHttpDataSource.Factory(okhttp3.OkHttpClient.Builder().build())
             .setUserAgent(TRAILER_USER_AGENT)
         val dsFactory = DefaultDataSource.Factory(context, okFactory)
 
-        val mediaSource: MediaSource =
-            if (streams.videoOnlyUrl != null && streams.audioOnlyUrl != null) {
+        // The synthesized MPD is a single source holding every video rendition +
+        // the original audio only, so the advanced player's own Quality picker
+        // lists all heights and switches between them natively.
+        val mediaSource: MediaSource = when {
+            mpdUri != null ->
+                DashMediaSource.Factory(dsFactory).createMediaSource(MediaItem.fromUri(mpdUri))
+
+            streams.videoOnlyUrl != null && streams.audioOnlyUrl != null -> {
                 val video = ProgressiveMediaSource.Factory(dsFactory)
                     .createMediaSource(MediaItem.fromUri(streams.videoOnlyUrl))
                 val audio = ProgressiveMediaSource.Factory(dsFactory)
                     .createMediaSource(MediaItem.fromUri(streams.audioOnlyUrl))
                 MergingMediaSource(video, audio)
-            } else {
+            }
+
+            else -> {
                 val url = streams.progressiveUrl ?: streams.videoOnlyUrl ?: streams.audioOnlyUrl ?: ""
                 ProgressiveMediaSource.Factory(dsFactory).createMediaSource(MediaItem.fromUri(url))
             }
+        }
 
         val player = PlayerFactory.build(
             context = context,
@@ -857,103 +877,15 @@ private fun NativeTrailerPlayer(
         }
     }
 
-    LaunchedEffect(exoPlayer.value) {
-        while (true) {
-            val p = exoPlayer.value ?: break
-            if (!ui.dragging) {
-                ui.currentSec = p.currentPosition.coerceAtLeast(0L) / 1000f
-                val d = p.duration
-                if (d > 0) ui.durationSec = d / 1000f
-                ui.isPlaying = p.isPlaying
-                buffering = p.playbackState == Player.STATE_BUFFERING
-            }
-            delay(500)
-        }
-    }
-
-    val togglePlay: () -> Unit = {
-        exoPlayer.value?.let { if (it.isPlaying) it.pause() else it.play() }
-        reveal()
-    }
-    val seekBy: (Long) -> Unit = { delta ->
-        exoPlayer.value?.let {
-            val dur = it.duration
-            val upper = if (dur > 0) dur else Long.MAX_VALUE
-            it.seekTo((it.currentPosition + delta).coerceIn(0L, upper))
-        }
-        reveal()
-    }
-
-    Box(modifier = modifier.background(Color.Black)) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { ctx ->
-                PlayerView(ctx).apply {
-                    useController = false
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    setShutterBackgroundColor(android.graphics.Color.BLACK)
-                    layoutParams = ViewGroup.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                    )
-                }
-            },
-            update = { view -> view.player = exoPlayer.value }
-        )
-
-        if (buffering) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                BlazeBufferingIndicator(size = 52.dp)
-            }
-        }
-
-        // Gesture layer: consumes every touch. Single tap = play/pause;
-        // left half double-tap = -10s, right half double-tap = +10s.
-        Row(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .pointerInput(Unit) {
-                        detectTapGestures(
-                            onTap = { togglePlay() },
-                            onDoubleTap = { seekBy(-10_000L) }
-                        )
-                    }
-            )
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .pointerInput(Unit) {
-                        detectTapGestures(
-                            onTap = { togglePlay() },
-                            onDoubleTap = { seekBy(10_000L) }
-                        )
-                    }
-            )
-        }
-
-        TrailerOverlayButtons(
-            isFullscreen = isFullscreen,
-            onBack = onBack,
-            onToggleFullscreen = onToggleFullscreen
-        )
-
-        AnimatedVisibility(
-            visible = ui.showControls,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.align(Alignment.BottomCenter)
-        ) {
-            TrailerControls(
-                ui = ui,
-                onTogglePlay = { togglePlay() },
-                onSeek = { sec -> exoPlayer.value?.seekTo((sec * 1000f).toLong()) },
-                onInteract = { reveal() }
-            )
-        }
-    }
+    MediaPlayerScreen(
+        player = exoPlayer.value,
+        modifier = modifier.background(Color.Black),
+        onBackClick = { if (isFullscreen) onToggleFullscreen() else onBack() },
+        onPlayInBackgroundClick = {},
+        onFullscreenClick = onToggleFullscreen,
+        isInline = !isFullscreen,
+        title = title,
+    )
 }
 
 @Composable
