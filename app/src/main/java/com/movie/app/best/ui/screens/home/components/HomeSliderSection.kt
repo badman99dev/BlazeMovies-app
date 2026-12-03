@@ -1,7 +1,9 @@
 package com.movie.app.best.ui.screens.home.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -40,6 +42,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -55,6 +58,9 @@ import coil.compose.AsyncImage
 import com.movie.app.best.data.model.SliderItem
 import com.movie.app.best.util.SliderKind
 import com.movie.app.best.util.SliderLink
+import com.movie.app.best.ui.components.PressGlowBorder
+import com.movie.app.best.ui.components.PressGlowRed
+import com.movie.app.best.ui.components.rememberPremiumPress
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -286,32 +292,66 @@ private fun SliderCard(
 
 @Composable
 private fun GlassActionButton(icon: ImageVector, description: String, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(15.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+    val press = rememberPremiumPress(interactionSource, shape)
+    val tint by animateFloatAsState(
+        targetValue = if (press.pressed) 1f else 0f,
+        animationSpec = tween(140),
+        label = "glass_action_tint"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (press.pressed) PressGlowBorder else Color.White.copy(alpha = 0.55f),
+        animationSpec = tween(140),
+        label = "glass_action_border"
+    )
     Box(
         modifier = Modifier
             .size(48.dp)
-            .clip(RoundedCornerShape(15.dp))
-            .background(Brush.verticalGradient(listOf(Color.White.copy(0.32f), Color.White.copy(0.12f))))
-            .border(1.dp, Color.White.copy(0.55f), RoundedCornerShape(15.dp))
+            .then(press.modifier)
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.32f), Color.White.copy(alpha = 0.12f))))
+            .border(1.dp, borderColor, shape)
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick
             ),
         contentAlignment = Alignment.Center
     ) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.42f), PressGlowRed.copy(alpha = 0.30f))
+                    )
+                )
+                .alpha(tint)
+        )
         Icon(icon, contentDescription = description, tint = Color.White, modifier = Modifier.size(22.dp))
     }
 }
 
 @Composable
 private fun PlayActionButton(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(21.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+    val press = rememberPremiumPress(interactionSource, shape, glowElevation = 22.dp)
+    val borderColor by animateColorAsState(
+        targetValue = if (press.pressed) PressGlowBorder else Color.Transparent,
+        animationSpec = tween(140),
+        label = "play_border"
+    )
     Box(
         modifier = Modifier
             .size(64.dp)
-            .clip(RoundedCornerShape(21.dp))
+            .then(press.modifier)
+            .clip(shape)
             .background(Color.White)
+            .border(1.5.dp, borderColor, shape)
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick
             ),
@@ -328,12 +368,22 @@ private fun PlayActionButton(onClick: () -> Unit) {
 
 @Composable
 private fun WatchLivePill(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(24.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+    val press = rememberPremiumPress(interactionSource, shape)
+    val borderColor by animateColorAsState(
+        targetValue = if (press.pressed) PressGlowBorder else Color.Transparent,
+        animationSpec = tween(140),
+        label = "watch_live_border"
+    )
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(24.dp))
+            .then(press.modifier)
+            .clip(shape)
             .background(Color.White)
+            .border(1.5.dp, borderColor, shape)
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick
             )
