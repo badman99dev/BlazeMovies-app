@@ -105,6 +105,7 @@ sealed class Screen(val route: String) {
     object Settings : Screen("settings")
     object SettingsCheckUpdate : Screen("settings/check-for-update")
     object VisualCustomization : Screen("visual-customization")
+    object AiFeatures : Screen("ai-features")
     object Profile : Screen("profile")
     object Login : Screen("login")
     object LocalVideos : Screen("localVideos")
@@ -928,6 +929,9 @@ fun AppNavigation(
                 },
                 onOpenVisualSettings = {
                     navController.navigate(Screen.VisualCustomization.route)
+                },
+                onOpenAiFeatures = {
+                    navController.navigate(Screen.AiFeatures.route)
                 }
             )
         }
@@ -946,6 +950,9 @@ fun AppNavigation(
                 },
                 onOpenVisualSettings = {
                     navController.navigate(Screen.VisualCustomization.route)
+                },
+                onOpenAiFeatures = {
+                    navController.navigate(Screen.AiFeatures.route)
                 }
             )
         }
@@ -953,6 +960,17 @@ fun AppNavigation(
         composable(Screen.VisualCustomization.route) {
             com.movie.app.best.ui.screens.settings.VisualCustomizationScreen(
                 onBackClick = { navController.popBackStack() }
+            )
+        }
+
+        composable(Screen.AiFeatures.route) {
+            com.movie.app.best.ui.screens.settings.AiFeaturesScreen(
+                onBackClick = { navController.popBackStack() },
+                onOpenApiKeyPage = {
+                    navController.navigate(
+                        Screen.InAppBrowser.createRoute("https://aistudio.google.com/app/apikey", "Get API Key")
+                    )
+                }
             )
         }
 

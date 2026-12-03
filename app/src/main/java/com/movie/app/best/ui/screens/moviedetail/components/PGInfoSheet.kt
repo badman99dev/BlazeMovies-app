@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.movie.app.best.data.model.ParentsGuideCategory
+import com.movie.app.best.data.settings.AiSettings
 import com.movie.app.best.data.settings.PGSettings
 import com.movie.app.best.ui.screens.settings.MakkhanSwitch
 
@@ -58,6 +59,7 @@ fun PGInfoSheet(
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
     var hideSpoilers by remember { mutableStateOf(PGSettings.isHideSpoilers(context)) }
+    val translateEnabled = AiSettings.isConfigured(context) && AiSettings.isShowPgTranslate(context)
 
     LaunchedEffect(imdbId) { viewModel.open(imdbId) }
 
@@ -101,7 +103,10 @@ fun PGInfoSheet(
                 onHideSpoilersChange = {
                     hideSpoilers = it
                     PGSettings.setHideSpoilers(context, it)
-                }
+                },
+                translateEnabled = translateEnabled && state.categories.isNotEmpty(),
+                translatingAll = state.translatingAll,
+                onTranslateAll = viewModel::translateAll
             )
 
             Box(
@@ -156,7 +161,9 @@ fun PGInfoSheet(
                             TimelineNode(
                                 category = category,
                                 hideSpoilers = hideSpoilers,
+                                translateEnabled = translateEnabled,
                                 translations = state.translations,
+                                revealed = state.revealed,
                                 onTranslate = viewModel::translate
                             )
                         }
@@ -175,7 +182,10 @@ private fun Header(
     rating: String?,
     ratingCountry: String?,
     hideSpoilers: Boolean,
-    onHideSpoilersChange: (Boolean) -> Unit
+    onHideSpoilersChange: (Boolean) -> Unit,
+    translateEnabled: Boolean,
+    translatingAll: Boolean,
+    onTranslateAll: () -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -192,6 +202,41 @@ private fun Header(
                 Spacer(Modifier.width(7.dp))
                 RatingPill(country = ratingCountry ?: "IN", rating = rating)
             }
+        }
+
+        if (translateEnabled) {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(Accent.copy(alpha = 0.12f))
+                    .border(1.dp, Accent.copy(alpha = 0.4f), RoundedCornerShape(99.dp))
+                    .clickable(enabled = !translatingAll) { onTranslateAll() }
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (translatingAll) {
+                    CircularProgressIndicator(
+                        color = Accent,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(12.dp)
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.Translate,
+                        contentDescription = "Translate all",
+                        tint = Color(0xFFFF5252),
+                        modifier = Modifier.size(13.dp)
+                    )
+                }
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = "Translate all",
+                    color = Color(0xFFFF5252),
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Spacer(Modifier.width(10.dp))
         }
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -239,7 +284,9 @@ private fun RatingPill(country: String, rating: String) {
 private fun TimelineNode(
     category: ParentsGuideCategory,
     hideSpoilers: Boolean,
+    translateEnabled: Boolean,
     translations: Map<String, PGInfoViewModel.TranslateState>,
+    revealed: Set<String>,
     onTranslate: (String) -> Unit
 ) {
     val severity = overallSeverity(category)
@@ -283,7 +330,9 @@ private fun TimelineNode(
                     text = review.text,
                     isSpoiler = review.isSpoiler,
                     hideSpoilers = hideSpoilers,
+                    translateEnabled = translateEnabled,
                     translateState = translations[review.text],
+                    revealed = review.text in revealed,
                     onTranslate = { onTranslate(review.text) }
                 )
             }
@@ -296,17 +345,19 @@ private fun ReviewRow(
     text: String,
     isSpoiler: Boolean,
     hideSpoilers: Boolean,
+    translateEnabled: Boolean,
     translateState: PGInfoViewModel.TranslateState?,
+    revealed: Boolean,
     onTranslate: () -> Unit
 ) {
-    var revealed by remember(text) { mutableStateOf(false) }
+    var spoilerRevealed by remember(text) { mutableStateOf(false) }
     var showTranslation by remember(text) { mutableStateOf(false) }
 
-    LaunchedEffect(translateState?.text) {
-        if (translateState?.text != null) showTranslation = true
+    LaunchedEffect(translateState?.text, revealed) {
+        if (translateState?.text != null && revealed) showTranslation = true
     }
 
-    val hidden = isSpoiler && hideSpoilers && !revealed
+    val hidden = isSpoiler && hideSpoilers && !spoilerRevealed
 
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
         Column(modifier = Modifier.weight(1f)) {
@@ -334,7 +385,7 @@ private fun ReviewRow(
                             .matchParentSize()
                             .clip(RoundedCornerShape(6.dp))
                             .background(SheetSurface)
-                            .clickable { revealed = true },
+                            .clickable { spoilerRevealed = true },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -378,35 +429,37 @@ private fun ReviewRow(
         Spacer(Modifier.width(8.dp))
 
         val hasText = translateState?.text != null
-        Box(
-            modifier = Modifier
-                .size(30.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(if (hasText && showTranslation) Accent.copy(alpha = 0.16f) else Color(0xFF1B1B22))
-                .border(
-                    width = 1.dp,
-                    color = if (hasText && showTranslation) Accent.copy(alpha = 0.5f) else Color(0xFF2B2B33),
-                    shape = RoundedCornerShape(8.dp)
-                )
-                .clickable(enabled = translateState?.isLoading != true) {
-                    if (hasText || translateState?.error == true) showTranslation = !showTranslation
-                    else if (translateState?.isLoading != true) onTranslate()
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            if (translateState?.isLoading == true) {
-                CircularProgressIndicator(
-                    color = Accent,
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.size(14.dp)
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Default.Translate,
-                    contentDescription = "Translate",
-                    tint = if (hasText && showTranslation) Color(0xFFFF5252) else Color(0xFF8B8B95),
-                    modifier = Modifier.size(15.dp)
-                )
+        if (translateEnabled) {
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (hasText && showTranslation) Accent.copy(alpha = 0.16f) else Color(0xFF1B1B22))
+                    .border(
+                        width = 1.dp,
+                        color = if (hasText && showTranslation) Accent.copy(alpha = 0.5f) else Color(0xFF2B2B33),
+                        shape = RoundedCornerShape(8.dp)
+                    )
+                    .clickable(enabled = translateState?.isLoading != true) {
+                        if (hasText || translateState?.error == true) showTranslation = !showTranslation
+                        else if (translateState?.isLoading != true) onTranslate()
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                if (translateState?.isLoading == true) {
+                    CircularProgressIndicator(
+                        color = Accent,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(14.dp)
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.Translate,
+                        contentDescription = "Translate",
+                        tint = if (hasText && showTranslation) Color(0xFFFF5252) else Color(0xFF8B8B95),
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
             }
         }
     }

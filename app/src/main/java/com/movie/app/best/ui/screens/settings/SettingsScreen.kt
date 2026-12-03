@@ -38,6 +38,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
@@ -107,6 +108,7 @@ fun SettingsScreen(
     autoCheckUpdate: Boolean = false,
     onOpenUrl: (String, String) -> Unit = { _, _ -> },
     onOpenVisualSettings: () -> Unit = {},
+    onOpenAiFeatures: () -> Unit = {},
     updateViewModel: UpdateViewModel = hiltViewModel()
 ) {
     var debugEnabled by remember { mutableStateOf(NetworkLogger.isEnabled()) }
@@ -526,6 +528,25 @@ fun SettingsScreen(
                     title = "Visual Customization",
                     subtitle = "Nav bar glass, slider blur & performance options",
                     onClick = onOpenVisualSettings
+                )
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // SECTION: AI FEATURES
+            SettingsSectionHeader(title = "AI Features")
+
+            SettingsGroupCard {
+                SettingsClickableRow(
+                    icon = Icons.Default.AutoAwesome,
+                    iconGradient = listOf(
+                        Color(0xFFE50914).copy(alpha = 0.30f),
+                        Color(0xFF8B0000).copy(alpha = 0.15f)
+                    ),
+                    iconTint = Color(0xFFFF4D5E),
+                    title = "AI Features",
+                    subtitle = "Translate parents guide & more with your own AI key",
+                    onClick = onOpenAiFeatures
                 )
             }
 

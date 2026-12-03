@@ -1,11 +1,17 @@
 package com.movie.app.best.data.translate
 
+import android.content.Context
+import com.movie.app.best.data.settings.AiSettings
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -18,80 +24,262 @@ data class TranslationResult(
 )
 
 /**
- * Single source of truth for text translation. To swap providers later, change
- * ONLY this file — every caller goes through [translate].
+ * Single source of truth for text translation.
  *
- * Provider chain (all keyless, all tried in order until one returns text):
- *   1) Google translate_a  client=gtx  — translate.google.com web engine, best
- *      of the keyless options where the ISP/IP allows it.
- *   2) Google translate_a  client=at   — Android app client, very reliable.
- *   3) MyMemory                        — independent fallback, always keyless.
+ * Primary provider: the user's own Google AI Studio (Gemini) key, sent directly
+ * to Google's generateContent endpoint with the safety filter disabled. The
+ * whole parents-guide is translated in ONE request (a JSON array in, a JSON
+ * array out) so quality stays consistent and cost stays minimal.
  *
- * Google's SERP "/async/translate" card is intentionally NOT used: it only
- * answers real browser engines (TLS/HTTP2 fingerprint gate), so it can't be
- * called from OkHttp/WebView reliably.
+ * Fallback: keyless Google `translate_a` (client=at) per string.
+ *
+ * The result map (original -> translated) is cached for 6 hours keyed by
+ * `imdbId | targetLang | tone`, both in memory and on disk, so tapping a single
+ * snippet translates everything once and reuses it for every later tap.
  */
 @Singleton
-class SerpTranslator @Inject constructor() {
+class SerpTranslator @Inject constructor(
+    @ApplicationContext private val appContext: Context
+) {
 
     private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
+        .connectTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .writeTimeout(30, TimeUnit.SECONDS)
         .build()
 
     private val userAgent =
         "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 " +
             "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
 
-    suspend fun translate(text: String, targetLang: String = "hi"): TranslationResult? =
-        withContext(Dispatchers.IO) {
-            val source = text.trim()
-            if (source.isEmpty()) return@withContext null
+    private data class CacheEntry(val at: Long, val map: Map<String, String>)
 
-            val providers = listOf(
-                { googleTranslate(source, targetLang, "gtx") },
-                { googleTranslate(source, targetLang, "at") },
-                { myMemory(source, targetLang) }
-            )
-            for (provider in providers) {
-                val result = runCatching { provider() }.getOrNull()
-                if (!result.isNullOrBlank()) return@withContext TranslationResult(targetText = result)
-            }
-            null
-        }
+    private val memoryCache = HashMap<String, CacheEntry>()
+    private val cacheTtlMs = 6L * 60 * 60 * 1000
+    private val diskDir by lazy { File(appContext.cacheDir, "ai_translate").apply { mkdirs() } }
+
+    // ── Public API ──────────────────────────────────────────────────────
+
+    /** Reads the saved key + language + tone from settings. */
+    fun isConfigured(): Boolean = AiSettings.isConfigured(appContext)
+
+    /** Cheap health check: is this Gemini key valid? */
+    suspend fun validateKey(key: String): Boolean = withContext(Dispatchers.IO) {
+        val k = key.trim()
+        if (k.isEmpty()) return@withContext false
+        runCatching {
+            val url = "https://generativelanguage.googleapis.com/v1beta/models?key=" +
+                URLEncoder.encode(k, "UTF-8")
+            val body = httpGet(url) ?: return@runCatching false
+            JSONObject(body).has("models")
+        }.getOrDefault(false)
+    }
 
     /**
-     * Google's keyless translate JSON endpoint. `client` selects the engine
-     * variant ("gtx" = web, "at" = Android). Returns the joined translated
-     * segments, or null if the endpoint is blocked / returns a skeleton.
+     * Translates every distinct string in [texts] in a single Gemini call and
+     * returns original -> translated. Uses the 6h cache. Null on total failure.
      */
-    private fun googleTranslate(source: String, targetLang: String, client: String): String? {
-        val url = "https://translate.googleapis.com/translate_a/single" +
-            "?client=$client&sl=auto&tl=$targetLang&dt=t&q=${encode(source)}"
-        val body = httpGet(url) ?: return null
+    suspend fun translateAll(imdbId: String, texts: List<String>): Map<String, String>? =
+        withContext(Dispatchers.IO) {
+            val unique = texts.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            if (unique.isEmpty()) return@withContext emptyMap()
 
-        val segments = JSONArray(body).optJSONArray(0) ?: return null
+            val lang = AiSettings.getTargetLang(appContext)
+            val tone = AiSettings.getTone(appContext)
+            val cacheKey = "$imdbId|$lang|$tone"
+
+            memoryCache[cacheKey]?.let {
+                if (System.currentTimeMillis() - it.at < cacheTtlMs) return@withContext it.map
+                memoryCache.remove(cacheKey)
+            }
+            readDisk(cacheKey)?.let {
+                memoryCache[cacheKey] = it
+                return@withContext it.map
+            }
+
+            val key = AiSettings.getApiKey(appContext)
+
+            val map = (if (key.isNotBlank()) geminiTranslateAll(key, unique, lang, tone) else null)
+                ?: keylessFallback(unique, lang)
+                ?: return@withContext null
+
+            val entry = CacheEntry(System.currentTimeMillis(), map)
+            memoryCache[cacheKey] = entry
+            writeDisk(cacheKey, entry)
+            map
+        }
+
+    /** Single string, convenience wrapper (kept for API compatibility). */
+    suspend fun translate(text: String, targetLang: String = "hi"): TranslationResult? {
+        val t = text.trim()
+        if (t.isEmpty()) return null
+        val lang = AiSettings.getTargetLang(appContext)
+        val tone = AiSettings.getTone(appContext)
+        val key = AiSettings.getApiKey(appContext)
+        val out = (if (key.isNotBlank()) geminiTranslateAll(key, listOf(t), lang, tone) else null)
+            ?.get(t)
+            ?: keylessSingle(t, lang)
+        return out?.let { TranslationResult(targetText = it) }
+    }
+
+    /** Nothing to tear down (kept for the sheet lifecycle). */
+    fun release() = Unit
+
+    // ── Gemini provider (safety filter fully disabled) ──────────────────
+
+    private fun geminiTranslateAll(
+        key: String,
+        texts: List<String>,
+        targetLang: String,
+        tone: String
+    ): Map<String, String>? = runCatching {
+        val langName = AiSettings.languageName(targetLang)
+        val inputArray = JSONArray().apply { texts.forEach { put(it) } }
+
+        val prompt = buildString {
+            append("You are a professional English-to-").append(langName)
+            append(" translator for movie parents-guide content (may include mature, ")
+            append("violent, sexual or crude descriptions — translate them faithfully and ")
+            append("without censoring).\n")
+            append("Tone: ").append(toneInstruction(tone, langName)).append("\n")
+            append("Translate EVERY string in the JSON array below from English into ")
+            append(langName).append(". Keep each string's meaning exact.\n")
+            append("Return ONLY a JSON array of the translated strings, with the SAME ")
+            append("length and SAME order. No object wrapper, no extra text.\n\n")
+            append(inputArray.toString())
+        }
+
+        val safety = JSONArray().apply {
+            listOf(
+                "HARM_CATEGORY_HARASSMENT",
+                "HARM_CATEGORY_HATE_SPEECH",
+                "HARM_CATEGORY_SEXUALLY_EXPLICIT",
+                "HARM_CATEGORY_DANGEROUS_CONTENT",
+                "HARM_CATEGORY_CIVIC_INTEGRITY"
+            ).forEach { cat ->
+                put(JSONObject().put("category", cat).put("threshold", "BLOCK_NONE"))
+            }
+        }
+
+        val payload = JSONObject().apply {
+            put("contents", JSONArray().put(
+                JSONObject().put("role", "user")
+                    .put("parts", JSONArray().put(JSONObject().put("text", prompt)))
+            ))
+            put("safetySettings", safety)
+            put("generationConfig", JSONObject().apply {
+                put("temperature", 0.2)
+                put("responseMimeType", "application/json")
+            })
+        }.toString()
+
+        val model = "gemini-3.5-flash-lite"
+        val url = "https://generativelanguage.googleapis.com/v1beta/models/" +
+            model + ":generateContent?key=" + URLEncoder.encode(key.trim(), "UTF-8")
+
+        val request = Request.Builder()
+            .url(url)
+            .header("Content-Type", "application/json")
+            .post(payload.toRequestBody("application/json".toMediaType()))
+            .build()
+
+        val body = client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return@runCatching null
+            response.body?.string().orEmpty()
+        }
+        val text = extractText(body) ?: return@runCatching null
+        val arr = parseJsonArray(text) ?: return@runCatching null
+        if (arr.length() != texts.size) return@runCatching null
+
+        val map = HashMap<String, String>(texts.size)
+        for (i in texts.indices) {
+            val translated = arr.optString(i).trim()
+            if (translated.isNotEmpty()) map[texts[i]] = translated
+        }
+        map.ifEmpty { null }
+    }.getOrNull()
+
+    private fun extractText(body: String): String? {
+        val json = runCatching { JSONObject(body) }.getOrNull() ?: return null
+        val parts = json.optJSONArray("candidates")
+            ?.optJSONObject(0)
+            ?.optJSONObject("content")
+            ?.optJSONArray("parts") ?: return null
         val sb = StringBuilder()
-        for (i in 0 until segments.length()) {
-            val seg = segments.optJSONArray(i) ?: continue
-            val part = seg.optString(0)
-            if (part.isNotEmpty()) sb.append(part)
+        for (i in 0 until parts.length()) {
+            sb.append(parts.optJSONObject(i)?.optString("text").orEmpty())
         }
         return sb.toString().trim().ifEmpty { null }
     }
 
-    /** MyMemory free API — independent fallback, no key. */
-    private fun myMemory(source: String, targetLang: String): String? {
-        val pair = "en|$targetLang"
-        val url = "https://api.mymemory.translated.net/get?q=${encode(source)}&langpair=${encode(pair)}"
-        val body = httpGet(url) ?: return null
-
-        val obj = runCatching { JSONObject(body) }.getOrNull() ?: return null
-        val text = obj.optJSONObject("responseData")?.optString("translatedText").orEmpty().trim()
-        if (text.isEmpty()) return null
-        if (text.contains("MYMEMORY WARNING", true) || text.contains("INVALID", true)) return null
-        return text
+    private fun parseJsonArray(raw: String): JSONArray? {
+        val cleaned = raw.trim()
+            .removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+        val start = cleaned.indexOf('[')
+        val end = cleaned.lastIndexOf(']')
+        if (start < 0 || end <= start) return null
+        return runCatching { JSONArray(cleaned.substring(start, end + 1)) }.getOrNull()
     }
+
+    private fun toneInstruction(tone: String, lang: String): String = when (tone) {
+        AiSettings.TONE_FORMAL -> "use a formal, polished $lang register."
+        AiSettings.TONE_LITERAL -> "translate literally, preserving the original structure."
+        AiSettings.TONE_CONCISE -> "use a concise, terse parents-guide advisory style."
+        else -> "use natural, fluent $lang as a native speaker would say it."
+    }
+
+    // ── Keyless fallback (Google translate_a) ───────────────────────────
+
+    private fun keylessFallback(texts: List<String>, targetLang: String): Map<String, String>? {
+        val map = LinkedHashMap<String, String>()
+        for (t in texts) {
+            val out = keylessSingle(t, targetLang) ?: return null
+            map[t] = out
+        }
+        return map.ifEmpty { null }
+    }
+
+    private fun keylessSingle(source: String, targetLang: String): String? = runCatching {
+        val url = "https://translate.googleapis.com/translate_a/single" +
+            "?client=at&sl=auto&tl=$targetLang&dt=t&q=${encode(source)}"
+        val body = httpGet(url) ?: return@runCatching null
+        val segments = JSONArray(body).optJSONArray(0) ?: return@runCatching null
+        val sb = StringBuilder()
+        for (i in 0 until segments.length()) {
+            val seg = segments.optJSONArray(i) ?: continue
+            sb.append(seg.optString(0))
+        }
+        sb.toString().trim().ifEmpty { null }
+    }.getOrNull()
+
+    // ── Disk cache ──────────────────────────────────────────────────────
+
+    private fun diskFile(cacheKey: String) =
+        File(diskDir, Integer.toHexString(cacheKey.hashCode()) + ".json")
+
+    private fun readDisk(cacheKey: String): CacheEntry? = runCatching {
+        val f = diskFile(cacheKey)
+        if (!f.exists()) return@runCatching null
+        val obj = JSONObject(f.readText())
+        val at = obj.optLong("at")
+        if (System.currentTimeMillis() - at >= cacheTtlMs) {
+            f.delete()
+            return@runCatching null
+        }
+        val mapObj = obj.optJSONObject("map") ?: return@runCatching null
+        val map = HashMap<String, String>()
+        mapObj.keys().forEach { k -> map[k] = mapObj.optString(k) }
+        CacheEntry(at, map)
+    }.getOrNull()
+
+    private fun writeDisk(cacheKey: String, entry: CacheEntry) = runCatching {
+        val mapObj = JSONObject()
+        entry.map.forEach { (k, v) -> mapObj.put(k, v) }
+        val obj = JSONObject().put("at", entry.at).put("map", mapObj)
+        diskFile(cacheKey).writeText(obj.toString())
+    }
+
+    // ── HTTP ────────────────────────────────────────────────────────────
 
     private fun httpGet(url: String): String? {
         val request = Request.Builder()
@@ -109,7 +297,4 @@ class SerpTranslator @Inject constructor() {
             .replace("+", "%20")
             .replace("*", "%2A")
             .replace("%7E", "~")
-
-    /** Kept for API compatibility with the sheet lifecycle. */
-    fun release() = Unit
 }

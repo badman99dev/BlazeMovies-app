@@ -33,7 +33,14 @@ class PGInfoViewModel @Inject constructor(
         val categories: List<ParentsGuideCategory> = emptyList(),
         val rating: String? = null,
         val ratingCountry: String? = null,
-        val translations: Map<String, TranslateState> = emptyMap()
+        /** original -> translation state. Every string is mapped once translated. */
+        val translations: Map<String, TranslateState> = emptyMap(),
+        /** which original strings are currently shown as translated. */
+        val revealed: Set<String> = emptySet(),
+        /** full-guide "translate all" in progress. */
+        val translatingAll: Boolean = false,
+        /** every review string of this title, used for the single batched call. */
+        val allReviews: List<String> = emptyList()
     )
 
     private val _state = MutableStateFlow(State())
@@ -61,6 +68,54 @@ class PGInfoViewModel @Inject constructor(
         translator.release()
     }
 
+    /**
+     * Translates a single snippet, but runs the WHOLE guide through AI in one
+     * call and maps every string; only [text] is revealed. Later taps hit the
+     * cache/mapping and never call the API again.
+     */
+    fun translate(text: String) {
+        if (text.isBlank()) return
+        val s = _state.value
+        if (s.translations[text]?.isLoading == true || s.translations[text]?.text != null) return
+        val id = currentId ?: return
+        if (s.allReviews.isEmpty()) return
+
+        setTranslation(text, TranslateState(isLoading = true))
+        viewModelScope.launch {
+            val map = translator.translateAll(id, s.allReviews)
+            if (map == null) {
+                setTranslation(text, TranslateState(error = true))
+            } else {
+                applyMap(map, reveal = setOf(text))
+            }
+        }
+    }
+
+    /** Translates the entire guide in one batched call and reveals everything. */
+    fun translateAll() {
+        val id = currentId ?: return
+        val all = _state.value.allReviews
+        if (all.isEmpty() || _state.value.translatingAll) return
+        _state.update { it.copy(translatingAll = true) }
+        viewModelScope.launch {
+            val map = translator.translateAll(id, all)
+            if (map != null) applyMap(map, reveal = all.toSet())
+            _state.update { it.copy(translatingAll = false) }
+        }
+    }
+
+    private fun applyMap(map: Map<String, String>, reveal: Set<String>) {
+        _state.update { st ->
+            val merged = st.translations.toMutableMap()
+            map.forEach { (k, v) -> if (v.isNotBlank()) merged[k] = TranslateState(text = v) }
+            st.copy(translations = merged, revealed = st.revealed + reveal)
+        }
+    }
+
+    private fun setTranslation(key: String, value: TranslateState) {
+        _state.update { it.copy(translations = it.translations + (key to value)) }
+    }
+
     private fun load(imdbId: String) {
         currentId = imdbId
         _state.value = State(isLoading = true)
@@ -78,6 +133,7 @@ class PGInfoViewModel @Inject constructor(
             val categories = guide?.parentsGuide
                 .orEmpty()
                 .filter { it.reviews.isNotEmpty() || it.severityBreakdowns.isNotEmpty() }
+            val allReviews = categories.flatMap { it.reviews }.map { it.text }.filter { it.isNotBlank() }
 
             if (guide == null) {
                 _state.value = State(
@@ -91,29 +147,11 @@ class PGInfoViewModel @Inject constructor(
                     isLoading = false,
                     categories = categories,
                     rating = pick?.rating,
-                    ratingCountry = pick?.country
+                    ratingCountry = pick?.country,
+                    allReviews = allReviews
                 )
             }
         }
-    }
-
-    fun translate(text: String) {
-        if (text.isBlank()) return
-        val existing = _state.value.translations[text]
-        if (existing?.isLoading == true || existing?.text != null) return
-        setTranslation(text, TranslateState(isLoading = true))
-        viewModelScope.launch {
-            val result = translator.translate(text, "hi")
-            if (result == null || result.targetText.isBlank()) {
-                setTranslation(text, TranslateState(error = true))
-            } else {
-                setTranslation(text, TranslateState(text = result.targetText))
-            }
-        }
-    }
-
-    private fun setTranslation(key: String, value: TranslateState) {
-        _state.update { it.copy(translations = it.translations + (key to value)) }
     }
 
     private data class RatingPick(val rating: String, val country: String)
