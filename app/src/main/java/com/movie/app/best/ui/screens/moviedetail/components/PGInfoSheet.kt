@@ -9,13 +9,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,8 +36,8 @@ import com.movie.app.best.data.model.ParentsGuideCategory
 import com.movie.app.best.data.settings.PGSettings
 import com.movie.app.best.ui.screens.settings.MakkhanSwitch
 
-private val SheetBg = Color(0xFF0E0E11)
-private val SheetSurface = Color(0xFF141418)
+private val SheetBg = Color(0xFF000000)
+private val SheetSurface = Color(0xFF0A0A0A)
 private val Hair = Color(0xFF26262B)
 private val Txt = Color(0xFFF4F4F5)
 private val Body01 = Color(0xFFD8D8DE)
@@ -99,8 +96,7 @@ fun PGInfoSheet(
                 onHideSpoilersChange = {
                     hideSpoilers = it
                     PGSettings.setHideSpoilers(context, it)
-                },
-                onDismiss = onDismiss
+                }
             )
 
             Box(
@@ -174,54 +170,29 @@ private fun Header(
     rating: String?,
     ratingCountry: String?,
     hideSpoilers: Boolean,
-    onHideSpoilersChange: (Boolean) -> Unit,
-    onDismiss: () -> Unit
+    onHideSpoilersChange: (Boolean) -> Unit
 ) {
-    val subtitle = when {
-        ratingCountry == "IN" -> "India certification · IMDb Parents Guide"
-        ratingCountry == "GB" -> "United Kingdom certification · IMDb Parents Guide"
-        else -> "IMDb Parents Guide"
-    }
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 18.dp, end = 10.dp, top = 8.dp, bottom = 12.dp),
+            .padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Info, null, tint = Accent, modifier = Modifier.size(12.dp))
-                Spacer(Modifier.width(5.dp))
-                Text(
-                    text = "IMDb PARENTS GUIDE",
-                    color = Accent,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.2.sp
-                )
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("PG Info", color = Txt, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+            if (rating != null) {
+                Spacer(Modifier.width(7.dp))
+                RatingPill(country = ratingCountry ?: "IN", rating = rating)
             }
-            Spacer(Modifier.height(3.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("PG Info", color = Txt, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-                if (rating != null) {
-                    Spacer(Modifier.width(7.dp))
-                    RatingPill(country = ratingCountry ?: "IN", rating = rating)
-                }
-            }
-            Text(subtitle, color = Muted, fontSize = 10.5.sp)
         }
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             MakkhanSwitch(checked = hideSpoilers, onCheckedChange = onHideSpoilersChange)
             Spacer(Modifier.height(3.dp))
             Text("Hide Spoiler", color = Muted, fontSize = 8.5.sp, fontWeight = FontWeight.SemiBold)
-        }
-
-        Spacer(Modifier.width(6.dp))
-
-        IconButton(onClick = onDismiss) {
-            Icon(Icons.Default.Close, contentDescription = "Close", tint = Muted)
         }
     }
 }

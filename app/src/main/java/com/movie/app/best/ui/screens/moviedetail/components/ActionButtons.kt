@@ -173,23 +173,13 @@ fun DetailActionButtons(
 
         Spacer(Modifier.height(10.dp))
 
-        // ── Row B: PG Info · My List · Comment · Share · Trailer ──
+        // ── Row B: My List · Comment · Share · PG Info · Trailer ──
         // (Like button temporarily hidden — isLiked/onLikeClick state kept intact)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(0.dp),
             verticalAlignment = Alignment.Top
         ) {
-            ActionIconButton(
-                modifier = Modifier.weight(1f),
-                icon = Icons.Default.Info,
-                label = "PG Info",
-                tint = Color.White.copy(alpha = 0.85f),
-                iconSize = iconSize,
-                labelSize = labelSize,
-                onClick = onPGInfoClick
-            )
-
             AnimatedActionIconButton(
                 modifier = Modifier.weight(1f),
                 icon = if (isInMyList) Icons.Default.BookmarkAdded else Icons.Default.BookmarkAdd,
@@ -219,6 +209,16 @@ fun DetailActionButtons(
                 iconSize = iconSize,
                 labelSize = labelSize,
                 onClick = onShareClick
+            )
+
+            ActionIconButton(
+                modifier = Modifier.weight(1f),
+                icon = Icons.Default.Info,
+                label = "PG Info",
+                tint = Color.White.copy(alpha = 0.85f),
+                iconSize = iconSize,
+                labelSize = labelSize,
+                onClick = onPGInfoClick
             )
 
             if (youtubeId.isNotBlank() || imdbId.isNotBlank()) {
