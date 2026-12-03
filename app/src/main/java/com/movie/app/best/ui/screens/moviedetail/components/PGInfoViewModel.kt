@@ -57,6 +57,10 @@ class PGInfoViewModel @Inject constructor(
         currentId?.let { load(it) }
     }
 
+    fun release() {
+        translator.release()
+    }
+
     private fun load(imdbId: String) {
         currentId = imdbId
         _state.value = State(isLoading = true)
