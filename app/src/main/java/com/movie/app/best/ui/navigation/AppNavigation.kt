@@ -145,9 +145,10 @@ sealed class Screen(val route: String) {
             return "videoPlayer?playerUrl=${URLEncoder.encode(playerUrl, "UTF-8")}&streamUrl=${URLEncoder.encode(streamUrl, "UTF-8")}&title=${Uri.encode(title)}&youtubeId=${URLEncoder.encode(youtubeId, "UTF-8")}&movieId=${URLEncoder.encode(movieId, "UTF-8")}&slug=${URLEncoder.encode(slug, "UTF-8")}&isLive=$isLive&contentSource=${URLEncoder.encode(contentSource, "UTF-8")}"
         }
     }
-    object YoutubeTrailer : Screen("youtubeTrailer/{youtubeId}?title={title}&imdbId={imdbId}") {
-        fun createRoute(youtubeId: String, title: String, imdbId: String = ""): String {
-            return "youtubeTrailer/${Uri.encode(youtubeId)}?title=${Uri.encode(title)}&imdbId=${URLEncoder.encode(imdbId, "UTF-8")}"
+    object YoutubeTrailer : Screen("youtubeTrailer/{youtubeId}?title={title}&imdbId={imdbId}&isSeries={isSeries}") {
+        fun createRoute(youtubeId: String, title: String, imdbId: String = "", isSeries: Boolean = false): String {
+            val ytPath = youtubeId.ifBlank { "_" }
+            return "youtubeTrailer/${Uri.encode(ytPath)}?title=${Uri.encode(title)}&imdbId=${URLEncoder.encode(imdbId, "UTF-8")}&isSeries=$isSeries"
         }
     }
 }
@@ -317,8 +318,8 @@ fun AppNavigation(
                 onPlayClick = { playerUrl, streamUrl, title, youtubeId, movieId, slug ->
                     navController.navigate(Screen.VideoPlayer.createRoute(playerUrl, streamUrl, title, youtubeId, movieId, slug))
                 },
-                onTrailerClick = { youtubeId, title, imdbId ->
-                    navController.navigate(Screen.YoutubeTrailer.createRoute(youtubeId, title, imdbId))
+                onTrailerClick = { youtubeId, title, imdbId, isSeries ->
+                    navController.navigate(Screen.YoutubeTrailer.createRoute(youtubeId, title, imdbId, isSeries))
                 },
                 onWatchClick = { imdbId, mTitle, mId, mSlug, mHasStream, mPlayerUrl, mPosterUrl, mCast, mDirector, mDescription, mGenres ->
                     navController.navigate(Screen.MovieWatch.createRoute(mSlug, imdbId, mTitle, mId, mHasStream, mPlayerUrl, mPosterUrl, mCast, mDirector, mDescription, mGenres))
@@ -376,8 +377,8 @@ fun AppNavigation(
                 onPlayClick = { playerUrl, streamUrl, title, youtubeId, movieId, slug ->
                     navController.navigate(Screen.VideoPlayer.createRoute(playerUrl, streamUrl, title, youtubeId, movieId, slug))
                 },
-                onTrailerClick = { youtubeId, title, imdbId ->
-                    navController.navigate(Screen.YoutubeTrailer.createRoute(youtubeId, title, imdbId))
+                onTrailerClick = { youtubeId, title, imdbId, isSeries ->
+                    navController.navigate(Screen.YoutubeTrailer.createRoute(youtubeId, title, imdbId, isSeries))
                 },
                 onWatchNow = { imdbId, title, movieId, slug, targetSeason, cast, director, description, genres ->
                     navController.navigate(Screen.SeriesWatch.createRoute(imdbId, title, movieId, slug, targetSeason, cast, director, description, genres))
@@ -642,16 +643,19 @@ fun AppNavigation(
             arguments = listOf(
                 navArgument("youtubeId") { type = NavType.StringType },
                 navArgument("title") { type = NavType.StringType; defaultValue = "" },
-                navArgument("imdbId") { type = NavType.StringType; defaultValue = "" }
+                navArgument("imdbId") { type = NavType.StringType; defaultValue = "" },
+                navArgument("isSeries") { type = NavType.StringType; defaultValue = "false" }
             )
         ) { backStackEntry ->
-            val ytId = backStackEntry.arguments?.getString("youtubeId") ?: ""
+            val ytId = (backStackEntry.arguments?.getString("youtubeId") ?: "").let { if (it == "_") "" else it }
             val ytTitle = backStackEntry.arguments?.getString("title") ?: ""
             val imdbId = backStackEntry.arguments?.getString("imdbId") ?: ""
+            val isSeries = backStackEntry.arguments?.getString("isSeries")?.toBoolean() ?: false
             com.movie.app.best.ui.screens.player.YoutubeTrailerScreen(
                 youtubeId = ytId,
                 title = ytTitle,
                 imdbId = imdbId,
+                isSeries = isSeries,
                 onBackClick = { navController.popBackStack() },
                 onCelebClick = { nameId, name ->
                     navController.navigate(Screen.Celebs.createRoute(nameId, name))

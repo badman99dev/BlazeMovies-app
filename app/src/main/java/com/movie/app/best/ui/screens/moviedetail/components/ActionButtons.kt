@@ -50,6 +50,7 @@ fun DetailActionButtons(
     isSeries: Boolean = false,
     alwaysShowWatch: Boolean = false,
     youtubeId: String = "",
+    imdbId: String = "",
     modifier: Modifier = Modifier,
     onPlayClick: () -> Unit,
     onDownloadClick: () -> Unit,
@@ -219,7 +220,7 @@ fun DetailActionButtons(
                 onClick = onShareClick
             )
 
-            if (youtubeId.isNotBlank()) {
+            if (youtubeId.isNotBlank() || imdbId.isNotBlank()) {
                 ActionIconButton(
                     modifier = Modifier.weight(1f),
                     icon = AppIcons.YoutubeOutline,

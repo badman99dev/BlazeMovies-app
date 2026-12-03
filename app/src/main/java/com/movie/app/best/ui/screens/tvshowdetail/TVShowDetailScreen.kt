@@ -137,7 +137,7 @@ fun TVShowDetailScreen(
     slug: String,
     onBackClick: () -> Unit,
     onPlayClick: (playerUrl: String, streamUrl: String, title: String, youtubeId: String, movieId: String, slug: String) -> Unit,
-    onTrailerClick: (youtubeId: String, title: String, imdbId: String) -> Unit = { _, _, _ -> },
+    onTrailerClick: (youtubeId: String, title: String, imdbId: String, isSeries: Boolean) -> Unit = { _, _, _, _ -> },
     onWatchNow: (imdbId: String, title: String, movieId: String, slug: String, targetSeason: Int, cast: String, director: String, description: String, genres: String) -> Unit = { _, _, _, _, _, _, _, _, _ -> },
     onMovieClick: (String, String) -> Unit = { _, _ -> },
     onSeriesClick: (String, String) -> Unit = { _, _ -> },
@@ -452,7 +452,7 @@ private fun TVShowDetailContent(
     uiState: TVShowDetailUiState,
     onBackClick: () -> Unit,
     onPlayClick: (playerUrl: String, streamUrl: String, title: String, youtubeId: String, movieId: String, slug: String) -> Unit,
-    onTrailerClick: (youtubeId: String, title: String, imdbId: String) -> Unit = { _, _, _ -> },
+    onTrailerClick: (youtubeId: String, title: String, imdbId: String, isSeries: Boolean) -> Unit = { _, _, _, _ -> },
     onWatchNow: (imdbId: String, title: String, movieId: String, slug: String, targetSeason: Int, cast: String, director: String, description: String, genres: String) -> Unit,
     onCommentClick: () -> Unit,
     onRequestStream: () -> Unit,
@@ -543,6 +543,7 @@ private fun TVShowDetailContent(
             isLiked = uiState.isLiked,
             isSeries = true,
             youtubeId = series.youtubeId,
+            imdbId = series.imdbId,
             onPlayClick = {
                 onWatchNow(series.imdbId, series.title, series.id.toString(), series.slug, selectedSeason, series.cast, series.director, series.description, uiState.fallbackGenres.joinToString(","))
             },
@@ -562,7 +563,7 @@ private fun TVShowDetailContent(
             onRequestStream = onRequestStream,
             onCommentClick = onCommentClick,
             onShareClick = { ShareLinks.share(context, ShareLinks.series(series.slug), series.title) },
-            onTrailerClick = { onTrailerClick(series.youtubeId, series.title, series.imdbId) }
+            onTrailerClick = { onTrailerClick(series.youtubeId, series.title, series.imdbId, true) }
         )
 
         InterestChipsRow(

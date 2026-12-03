@@ -86,6 +86,7 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.dash.DashMediaSource
+import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
@@ -109,6 +110,7 @@ fun YoutubeTrailerScreen(
     youtubeId: String,
     title: String,
     imdbId: String = "",
+    isSeries: Boolean = false,
     onBackClick: () -> Unit,
     onCelebClick: (String, String) -> Unit = { _, _ -> },
     trailerViewModel: TrailerViewModel = hiltViewModel()
@@ -187,8 +189,11 @@ fun YoutubeTrailerScreen(
         ) {
             TrailerPlayer(
                 youtubeId = youtubeId,
+                imdbId = imdbId,
+                isSeries = isSeries,
                 title = title,
                 isFullscreen = isFullscreen,
+                viewModel = trailerViewModel,
                 onBack = {
                     activity?.let { ImmersiveMode.exit(it) }
                     activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
@@ -715,8 +720,23 @@ private class TrailerBridge(
 
 private sealed interface TrailerLoadState {
     data object Loading : TrailerLoadState
-    data class Ready(val streams: YoutubeStreams, val mpdUri: String?) : TrailerLoadState
-    data object Failed : TrailerLoadState
+    data class Ready(val source: ResolvedTrailer) : TrailerLoadState
+    data class Failed(val youtubeId: String?, val imdbVideoId: String?) : TrailerLoadState
+}
+
+/** A trailer source the native (advanced) player can play directly. */
+private sealed interface ResolvedTrailer {
+    val displayTitle: String?
+    data class YouTube(
+        val streams: YoutubeStreams,
+        val mpdUri: String?,
+        val youtubeId: String,
+        override val displayTitle: String?,
+    ) : ResolvedTrailer
+    data class Hls(
+        val url: String,
+        override val displayTitle: String?,
+    ) : ResolvedTrailer
 }
 
 private data class PreparedTrailer(val streams: YoutubeStreams, val mpdUri: String?)
@@ -725,67 +745,135 @@ private const val TRAILER_USER_AGENT =
     "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36"
 
 /**
- * Trailer entry point: resolves direct googlevideo URLs on-device (NewPipeExtractor),
- * writes a synthetic multi-quality DASH manifest and plays it in the app's advanced
- * player. The whole manifest is a single source, so the player's own Quality picker
- * lists every height and switches between them natively. If extraction fails
- * (age/region restricted, bot check), it silently falls back to the official
- * YouTube embed WebView so the trailer always plays.
+ * Trailer entry point with a source priority chain:
+ *  1. the backend YouTube id (extracted on-device via NewPipeExtractor -> native DASH),
+ *  2. else a YouTube key fetched from TMDB for the IMDb id (same native path),
+ *  3. else the IMDb video (imdxapi `/titles/{id}/videos`) played natively from its
+ *     signed HLS master playlist.
+ * If playback extraction fails it falls back to the official YouTube embed (when a
+ * YouTube id exists) or the IMDb embed, so the trailer always plays.
  */
 @Composable
 private fun TrailerPlayer(
     youtubeId: String,
+    imdbId: String,
+    isSeries: Boolean,
     title: String,
     isFullscreen: Boolean,
+    viewModel: TrailerViewModel,
     onBack: () -> Unit,
     onToggleFullscreen: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var loadState by remember(youtubeId) { mutableStateOf<TrailerLoadState>(TrailerLoadState.Loading) }
+    var loadState by remember(youtubeId, imdbId, isSeries) {
+        mutableStateOf<TrailerLoadState>(TrailerLoadState.Loading)
+    }
 
-    LaunchedEffect(youtubeId) {
+    LaunchedEffect(youtubeId, imdbId, isSeries) {
         loadState = TrailerLoadState.Loading
-        val result = withContext(Dispatchers.IO) {
-            runCatching {
-                val streams = YoutubeStreamExtractor.extract(youtubeId)
-                val mpdUri = streams.mpdXml?.let { xml ->
-                    runCatching {
-                        val dir = File(context.cacheDir, "trailer_mpd").apply { mkdirs() }
-                        val file = File(dir, "$youtubeId.mpd")
-                        file.writeText(xml)
-                        Uri.fromFile(file).toString()
-                    }.getOrNull()
-                }
-                PreparedTrailer(streams, mpdUri)
+
+        // 1) backend YouTube id, else 2) a YouTube key from TMDB.
+        val resolvedYtId = withContext(Dispatchers.IO) {
+            runCatching { viewModel.resolveYoutubeId(youtubeId, imdbId, isSeries) }.getOrNull()
+        }
+
+        var ready: ResolvedTrailer? = null
+
+        if (!resolvedYtId.isNullOrBlank()) {
+            ready = withContext(Dispatchers.IO) {
+                runCatching {
+                    val streams = YoutubeStreamExtractor.extract(resolvedYtId)
+                    val mpdUri = streams.mpdXml?.let { xml ->
+                        runCatching {
+                            val dir = File(context.cacheDir, "trailer_mpd").apply { mkdirs() }
+                            val file = File(dir, "$resolvedYtId.mpd")
+                            file.writeText(xml)
+                            Uri.fromFile(file).toString()
+                        }.getOrNull()
+                    }
+                    PreparedTrailer(streams, mpdUri)
+                }.getOrNull()
+                    ?.takeIf { it.streams.playable }
+                    ?.let {
+                        ResolvedTrailer.YouTube(
+                            streams = it.streams,
+                            mpdUri = it.mpdUri,
+                            youtubeId = resolvedYtId,
+                            displayTitle = it.streams.title,
+                        )
+                    }
             }
         }
-        loadState = result.fold(
-            onSuccess = {
-                if (it.streams.playable) TrailerLoadState.Ready(it.streams, it.mpdUri)
-                else TrailerLoadState.Failed
-            },
-            onFailure = { TrailerLoadState.Failed }
-        )
+
+        // 3) IMDb direct HLS (imdxapi videos -> embed page -> signed master.m3u8).
+        var imdbVideoId: String? = null
+        if (ready == null && imdbId.isNotBlank()) {
+            ready = withContext(Dispatchers.IO) {
+                runCatching {
+                    val video = viewModel.firstImdbVideo(imdbId) ?: return@runCatching null
+                    imdbVideoId = video.id
+                    val hls = ImdbVideoExtractor.resolveHls(video.id) ?: return@runCatching null
+                    ResolvedTrailer.Hls(
+                        url = hls,
+                        displayTitle = video.name.takeIf { it.isNotBlank() } ?: title,
+                    )
+                }.getOrNull()
+            }
+        }
+
+        val resolved = ready
+        loadState = when {
+            resolved != null -> TrailerLoadState.Ready(resolved)
+            else -> TrailerLoadState.Failed(resolvedYtId, imdbVideoId)
+        }
     }
 
     when (val s = loadState) {
         is TrailerLoadState.Loading -> TrailerLoadingOverlay(modifier)
         is TrailerLoadState.Ready -> NativeTrailerPlayer(
-            streams = s.streams,
-            mpdUri = s.mpdUri,
-            title = (s.streams.title ?: title).truncateForDisplay(45),
+            source = s.source,
+            title = (s.source.displayTitle ?: title).truncateForDisplay(45),
             isFullscreen = isFullscreen,
             onBack = onBack,
             onToggleFullscreen = onToggleFullscreen,
             modifier = modifier
         )
-        is TrailerLoadState.Failed -> YoutubeEmbedPlayer(
-            youtubeId = youtubeId,
-            isFullscreen = isFullscreen,
-            onBack = onBack,
-            onToggleFullscreen = onToggleFullscreen,
-            modifier = modifier
+        is TrailerLoadState.Failed -> {
+            val ytFallback = s.youtubeId
+            val imdbFallback = s.imdbVideoId
+            when {
+                !ytFallback.isNullOrBlank() -> YoutubeEmbedPlayer(
+                    youtubeId = ytFallback,
+                    isFullscreen = isFullscreen,
+                    onBack = onBack,
+                    onToggleFullscreen = onToggleFullscreen,
+                    modifier = modifier
+                )
+                !imdbFallback.isNullOrBlank() -> ImdbEmbedPlayer(
+                    videoId = imdbFallback,
+                    isFullscreen = isFullscreen,
+                    onBack = onBack,
+                    onToggleFullscreen = onToggleFullscreen,
+                    modifier = modifier
+                )
+                else -> TrailerUnavailable(modifier)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrailerUnavailable(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.background(Color.Black),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "Trailer unavailable",
+            color = Color.White.copy(alpha = 0.7f),
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium
         )
     }
 }
@@ -812,8 +900,7 @@ private fun TrailerLoadingOverlay(modifier: Modifier = Modifier) {
 @OptIn(UnstableApi::class)
 @Composable
 private fun NativeTrailerPlayer(
-    streams: YoutubeStreams,
-    mpdUri: String?,
+    source: ResolvedTrailer,
     title: String,
     isFullscreen: Boolean,
     onBack: () -> Unit,
@@ -823,42 +910,15 @@ private fun NativeTrailerPlayer(
     val context = LocalContext.current
     val exoPlayer = remember { mutableStateOf<ExoPlayer?>(null) }
 
-    DisposableEffect(streams, mpdUri) {
+    DisposableEffect(source) {
         val okFactory = OkHttpDataSource.Factory(okhttp3.OkHttpClient.Builder().build())
             .setUserAgent(TRAILER_USER_AGENT)
         val dsFactory = DefaultDataSource.Factory(context, okFactory)
 
-        val subtitleConfigurations = streams.subtitles.map { sub ->
-            MediaItem.SubtitleConfiguration.Builder(Uri.parse(sub.url))
-                .setMimeType(sub.mimeType)
-                .setLanguage(sub.language)
-                .setLabel(sub.label)
-                .build()
-        }
-        fun mediaItem(uri: String): MediaItem = MediaItem.Builder()
-            .setUri(uri)
-            .setSubtitleConfigurations(subtitleConfigurations)
-            .build()
-
-        // The synthesized MPD is a single source holding every video rendition +
-        // the original audio only, so the advanced player's own Quality picker
-        // lists all heights and switches between them natively.
-        val mediaSource: MediaSource = when {
-            mpdUri != null ->
-                DashMediaSource.Factory(dsFactory).createMediaSource(mediaItem(mpdUri))
-
-            streams.videoOnlyUrl != null && streams.audioOnlyUrl != null -> {
-                val video = ProgressiveMediaSource.Factory(dsFactory)
-                    .createMediaSource(mediaItem(streams.videoOnlyUrl))
-                val audio = ProgressiveMediaSource.Factory(dsFactory)
-                    .createMediaSource(MediaItem.fromUri(streams.audioOnlyUrl))
-                MergingMediaSource(video, audio)
-            }
-
-            else -> {
-                val url = streams.progressiveUrl ?: streams.videoOnlyUrl ?: streams.audioOnlyUrl ?: ""
-                ProgressiveMediaSource.Factory(dsFactory).createMediaSource(mediaItem(url))
-            }
+        val mediaSource: MediaSource = when (source) {
+            is ResolvedTrailer.YouTube -> buildYouTubeSource(source, dsFactory)
+            is ResolvedTrailer.Hls ->
+                HlsMediaSource.Factory(dsFactory).createMediaSource(MediaItem.fromUri(source.url))
         }
 
         val player = PlayerFactory.build(
@@ -901,6 +961,47 @@ private fun NativeTrailerPlayer(
     )
 }
 
+/** Builds the single synthesized-DASH source (or progressive fallbacks) from YouTube streams. */
+@OptIn(UnstableApi::class)
+private fun buildYouTubeSource(
+    source: ResolvedTrailer.YouTube,
+    dsFactory: androidx.media3.datasource.DataSource.Factory,
+): MediaSource {
+    val streams = source.streams
+    val subtitleConfigurations = streams.subtitles.map { sub ->
+        MediaItem.SubtitleConfiguration.Builder(Uri.parse(sub.url))
+            .setMimeType(sub.mimeType)
+            .setLanguage(sub.language)
+            .setLabel(sub.label)
+            .build()
+    }
+    fun mediaItem(uri: String): MediaItem = MediaItem.Builder()
+        .setUri(uri)
+        .setSubtitleConfigurations(subtitleConfigurations)
+        .build()
+
+    // The synthesized MPD is a single source holding every video rendition +
+    // the original audio only, so the advanced player's own Quality picker
+    // lists all heights and switches between them natively.
+    return when {
+        source.mpdUri != null ->
+            DashMediaSource.Factory(dsFactory).createMediaSource(mediaItem(source.mpdUri))
+
+        streams.videoOnlyUrl != null && streams.audioOnlyUrl != null -> {
+            val video = ProgressiveMediaSource.Factory(dsFactory)
+                .createMediaSource(mediaItem(streams.videoOnlyUrl))
+            val audio = ProgressiveMediaSource.Factory(dsFactory)
+                .createMediaSource(MediaItem.fromUri(streams.audioOnlyUrl))
+            MergingMediaSource(video, audio)
+        }
+
+        else -> {
+            val url = streams.progressiveUrl ?: streams.videoOnlyUrl ?: streams.audioOnlyUrl ?: ""
+            ProgressiveMediaSource.Factory(dsFactory).createMediaSource(mediaItem(url))
+        }
+    }
+}
+
 @Composable
 private fun BoxScope.TrailerOverlayButtons(
     isFullscreen: Boolean,
@@ -938,6 +1039,49 @@ private fun BoxScope.TrailerOverlayButtons(
             contentDescription = if (isFullscreen) "Exit Fullscreen" else "Fullscreen",
             tint = Color.White,
             modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun ImdbEmbedPlayer(
+    videoId: String,
+    isFullscreen: Boolean,
+    onBack: () -> Unit,
+    onToggleFullscreen: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(modifier = modifier.background(Color.Black)) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                WebView(ctx).apply {
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                    settings.javaScriptEnabled = true
+                    settings.mediaPlaybackRequiresUserGesture = false
+                    settings.domStorageEnabled = true
+                    settings.setSupportMultipleWindows(false)
+                    settings.setSupportZoom(false)
+                    settings.builtInZoomControls = false
+                    settings.userAgentString =
+                        "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36"
+                    isVerticalScrollBarEnabled = false
+                    isHorizontalScrollBarEnabled = false
+                    setBackgroundColor(android.graphics.Color.BLACK)
+                    loadUrl("https://www.imdb.com/video/imdb/$videoId/imdb/embed?autoplay=true")
+                }
+            },
+            onRelease = { it.destroy() }
+        )
+
+        TrailerOverlayButtons(
+            isFullscreen = isFullscreen,
+            onBack = onBack,
+            onToggleFullscreen = onToggleFullscreen
         )
     }
 }

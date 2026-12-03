@@ -47,7 +47,7 @@ fun MovieDetailScreen(
     slug: String,
     onBackClick: () -> Unit,
     onPlayClick: (playerUrl: String, streamUrl: String, title: String, youtubeId: String, movieId: String, slug: String) -> Unit,
-    onTrailerClick: (youtubeId: String, title: String, imdbId: String) -> Unit = { _, _, _ -> },
+    onTrailerClick: (youtubeId: String, title: String, imdbId: String, isSeries: Boolean) -> Unit = { _, _, _, _ -> },
     onWatchClick: (imdbId: String, title: String, movieId: String, slug: String, hasStream: Boolean, playerUrl: String, posterUrl: String, cast: String, director: String, description: String, genres: String) -> Unit = { _, _, _, _, _, _, _, _, _, _, _ -> },
     onSeriesClick: (slug: String, imdbId: String) -> Unit,
     onMovieClick: (slug: String, imdbId: String) -> Unit = { _, _ -> },
@@ -327,7 +327,7 @@ private fun MovieDetailContent(
     uiState: MovieDetailUiState,
     onBackClick: () -> Unit,
     onPlayClick: (String, String, String, String, String, String) -> Unit,
-    onTrailerClick: (String, String, String) -> Unit = { _, _, _ -> },
+    onTrailerClick: (String, String, String, Boolean) -> Unit = { _, _, _, _ -> },
     onWatchClick: (String, String, String, String, Boolean, String, String, String, String, String, String) -> Unit,
     onDownloadClick: () -> Unit,
     onCommentClick: () -> Unit,
@@ -423,6 +423,7 @@ private fun MovieDetailContent(
                 hasDownloadLinks = uiState.downloadLinks.isNotEmpty(),
                 alwaysShowWatch = true,
                 youtubeId       = movie.youtubeId,
+                imdbId          = movie.imdbId,
                 onPlayClick     = {
                     onWatchClick(movie.imdbId, movie.title, movie.id.toString(), movie.slug, movie.hasStream, movie.playerUrl, movie.posterUrl, movie.cast, movie.director, movie.description, uiState.fallbackGenres.joinToString(","))
                 },
@@ -432,7 +433,7 @@ private fun MovieDetailContent(
                 onRequestStream = onRequestStream,
                 onCommentClick  = onCommentClick,
                 onShareClick    = { ShareLinks.share(context, ShareLinks.movie(movie.slug), movie.title) },
-                onTrailerClick  = { onTrailerClick(movie.youtubeId, movie.title, movie.imdbId) }
+                onTrailerClick  = { onTrailerClick(movie.youtubeId, movie.title, movie.imdbId, movie.isSeries) }
             )
 
             // 3. Interest chips (swipeable) — meta chips as fallback

@@ -20,3 +20,18 @@ data class TmdbImage(
     val width: Int = 0,
     val height: Int = 0
 )
+
+data class TmdbVideosResponse(
+    val results: List<TmdbVideo> = emptyList()
+)
+
+data class TmdbVideo(
+    val id: String = "",
+    val key: String = "",
+    val site: String = "",
+    val type: String = "",
+    val official: Boolean = false,
+    @SerializedName("iso_639_1") val iso6391: String = "",
+    val name: String = "",
+    @SerializedName("published_at") val publishedAt: String = ""
+)

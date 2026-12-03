@@ -2,6 +2,7 @@ package com.movie.app.best.data.remote
 
 import com.movie.app.best.data.model.TmdbFindResponse
 import com.movie.app.best.data.model.TmdbImagesResponse
+import com.movie.app.best.data.model.TmdbVideosResponse
 import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -26,4 +27,16 @@ interface TmdbApiService {
         @Path("id") id: Int,
         @Query("api_key") apiKey: String
     ): TmdbImagesResponse
+
+    @GET("3/movie/{id}/videos")
+    suspend fun movieVideos(
+        @Path("id") id: Int,
+        @Query("api_key") apiKey: String
+    ): TmdbVideosResponse
+
+    @GET("3/tv/{id}/videos")
+    suspend fun tvVideos(
+        @Path("id") id: Int,
+        @Query("api_key") apiKey: String
+    ): TmdbVideosResponse
 }
