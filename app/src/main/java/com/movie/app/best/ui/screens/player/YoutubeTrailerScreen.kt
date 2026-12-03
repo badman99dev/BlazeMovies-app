@@ -1143,6 +1143,16 @@ private fun TrailerPlayer(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val activity = context as? android.app.Activity
+    // Keep the screen awake while the trailer plays/buffers; clear it on exit so the
+    // normal system screen timeout resumes on every other screen.
+    var keepAwake by remember { mutableStateOf(true) }
+    DisposableEffect(activity) {
+        onDispose { activity?.let { ImmersiveMode.keepScreenOn(it, false) } }
+    }
+    LaunchedEffect(activity, keepAwake) {
+        activity?.let { ImmersiveMode.keepScreenOn(it, keepAwake) }
+    }
     var loadState by remember(youtubeId, imdbId, isSeries) {
         mutableStateOf<TrailerLoadState>(TrailerLoadState.Loading)
     }
@@ -1214,6 +1224,7 @@ private fun TrailerPlayer(
             isFullscreen = isFullscreen,
             onBack = onBack,
             onToggleFullscreen = onToggleFullscreen,
+            onPlayingChanged = { keepAwake = it },
             modifier = modifier
         )
         is TrailerLoadState.Failed -> {
@@ -1225,6 +1236,7 @@ private fun TrailerPlayer(
                     isFullscreen = isFullscreen,
                     onBack = onBack,
                     onToggleFullscreen = onToggleFullscreen,
+                    onPlayingChanged = { keepAwake = it },
                     modifier = modifier
                 )
                 !imdbFallback.isNullOrBlank() -> ImdbEmbedPlayer(
@@ -1232,6 +1244,7 @@ private fun TrailerPlayer(
                     isFullscreen = isFullscreen,
                     onBack = onBack,
                     onToggleFullscreen = onToggleFullscreen,
+                    onPlayingChanged = { keepAwake = it },
                     modifier = modifier
                 )
                 else -> TrailerUnavailable(modifier)
@@ -1282,6 +1295,7 @@ private fun NativeTrailerPlayer(
     isFullscreen: Boolean,
     onBack: () -> Unit,
     onToggleFullscreen: () -> Unit,
+    onPlayingChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -1315,6 +1329,11 @@ private fun NativeTrailerPlayer(
                     player.seekTo(0)
                     player.pause()
                 }
+                onPlayingChanged(player.isPlaying || playbackState == Player.STATE_BUFFERING)
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                onPlayingChanged(isPlaying || player.playbackState == Player.STATE_BUFFERING)
             }
         }
         player.addListener(listener)
@@ -1427,8 +1446,11 @@ private fun ImdbEmbedPlayer(
     isFullscreen: Boolean,
     onBack: () -> Unit,
     onToggleFullscreen: () -> Unit,
+    onPlayingChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    // No play/pause signal is available from the IMDb embed; treat it as always active.
+    LaunchedEffect(Unit) { onPlayingChanged(true) }
     Box(modifier = modifier.background(Color.Black)) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
@@ -1470,9 +1492,11 @@ private fun YoutubeEmbedPlayer(
     isFullscreen: Boolean,
     onBack: () -> Unit,
     onToggleFullscreen: () -> Unit,
+    onPlayingChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val ui = remember { TrailerPlayerUiState() }
+    LaunchedEffect(ui.isPlaying) { onPlayingChanged(ui.isPlaying) }
     val webViewRef = remember { mutableStateOf<WebView?>(null) }
     val revealTick = remember { mutableStateOf(0) }
     val apiOrigin = remember { com.movie.app.best.data.config.RemoteConfig.apiOrigin() }
