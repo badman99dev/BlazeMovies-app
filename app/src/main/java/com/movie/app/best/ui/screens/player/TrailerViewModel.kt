@@ -6,6 +6,7 @@ import com.movie.app.best.data.model.ImdbCertificate
 import com.movie.app.best.data.model.ImdbCredit
 import com.movie.app.best.data.model.ImdbTitleDetails
 import com.movie.app.best.data.model.ImdbVideo
+import com.movie.app.best.data.model.TmdbDetails
 import com.movie.app.best.data.remote.ImdbApiService
 import com.movie.app.best.data.remote.ImdxApiService
 import com.movie.app.best.data.repository.TmdbRepository
@@ -26,7 +27,10 @@ class TrailerViewModel @Inject constructor(
     private val _state = MutableStateFlow<TrailerUiState>(TrailerUiState.Idle)
     val state: StateFlow<TrailerUiState> = _state.asStateFlow()
 
-    fun loadData(imdbId: String) {
+    private val _tmdb = MutableStateFlow<TmdbDetails?>(null)
+    val tmdb: StateFlow<TmdbDetails?> = _tmdb.asStateFlow()
+
+    fun loadData(imdbId: String, isSeries: Boolean = false) {
         if (imdbId.isBlank()) {
             _state.value = TrailerUiState.Error("No IMDb ID")
             return
@@ -55,6 +59,9 @@ class TrailerViewModel @Inject constructor(
             } catch (e: Exception) {
                 _state.value = TrailerUiState.Error(e.message ?: "Failed to load")
             }
+        }
+        viewModelScope.launch {
+            _tmdb.value = runCatching { tmdbRepository.details(imdbId, isSeries) }.getOrNull()
         }
     }
 

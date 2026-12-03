@@ -1,5 +1,6 @@
 package com.movie.app.best.data.remote
 
+import com.movie.app.best.data.model.TmdbDetails
 import com.movie.app.best.data.model.TmdbFindResponse
 import com.movie.app.best.data.model.TmdbImagesResponse
 import com.movie.app.best.data.model.TmdbVideosResponse
@@ -39,4 +40,16 @@ interface TmdbApiService {
         @Path("id") id: Int,
         @Query("api_key") apiKey: String
     ): TmdbVideosResponse
+
+    @GET("3/movie/{id}")
+    suspend fun movieDetails(
+        @Path("id") id: Int,
+        @Query("api_key") apiKey: String
+    ): TmdbDetails
+
+    @GET("3/tv/{id}")
+    suspend fun tvDetails(
+        @Path("id") id: Int,
+        @Query("api_key") apiKey: String
+    ): TmdbDetails
 }

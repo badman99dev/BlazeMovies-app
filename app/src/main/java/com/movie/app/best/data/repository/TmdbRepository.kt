@@ -1,6 +1,7 @@
 package com.movie.app.best.data.repository
 
 import com.movie.app.best.data.config.RemoteConfig
+import com.movie.app.best.data.model.TmdbDetails
 import com.movie.app.best.data.model.TmdbVideo
 import com.movie.app.best.data.remote.TmdbApiService
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +24,9 @@ class TmdbRepository @Inject constructor(
 
     private val cache = ConcurrentHashMap<String, Entry>()
     private val trailerCache = ConcurrentHashMap<String, LongAndKey>()
+    private val detailsCache = ConcurrentHashMap<String, DetailsEntry>()
     private data class LongAndKey(val at: Long, val key: String?)
+    private data class DetailsEntry(val at: Long, val details: TmdbDetails?)
     private val ttlMs = 15L * 60L * 1000L
     private val imageBase = "https://image.tmdb.org/t/p/w780"
     private val maxImages = 60
@@ -111,5 +114,41 @@ class TmdbRepository @Inject constructor(
                 .thenByDescending { it.official }
                 .thenByDescending { it.iso6391 == "en" || it.iso6391 == "hi" || it.iso6391.isBlank() }
         ).firstOrNull()?.key
+    }
+
+    /**
+     * Premium extras for an IMDb id that IMDb itself does not expose
+     * (imdbId -> /3/find -> tmdbId -> /3/{movie|tv}/{id}): tagline, status,
+     * popularity, budget, revenue, collection, studios and TV seasons.
+     * Core display fields (title, rating, runtime, cast, ...) stay IMDb-only.
+     * Cached for 15 min. Returns null when unavailable.
+     */
+    suspend fun details(imdbId: String, isSeries: Boolean): TmdbDetails? = withContext(Dispatchers.IO) {
+        val id = imdbId.trim()
+        if (!id.startsWith("tt")) return@withContext null
+
+        val key = "$id|$isSeries"
+        val now = System.currentTimeMillis()
+        detailsCache[key]?.let { if (now - it.at < ttlMs) return@withContext it.details }
+
+        if (RemoteConfig.tmdbApiKey().isBlank()) {
+            runCatching { RemoteConfig.awaitReady(1500) }
+        }
+        val apiKey = RemoteConfig.tmdbApiKey()
+        if (apiKey.isBlank()) return@withContext null
+
+        val result = runCatching {
+            val found = api.find(id, "imdb_id", apiKey)
+            val tmdbId = if (isSeries) {
+                found.tvResults.firstOrNull()?.id
+            } else {
+                found.movieResults.firstOrNull()?.id
+            }
+            if (tmdbId == null || tmdbId == 0) return@runCatching null
+            if (isSeries) api.tvDetails(tmdbId, apiKey) else api.movieDetails(tmdbId, apiKey)
+        }.getOrNull()
+
+        detailsCache[key] = DetailsEntry(System.currentTimeMillis(), result)
+        result
     }
 }

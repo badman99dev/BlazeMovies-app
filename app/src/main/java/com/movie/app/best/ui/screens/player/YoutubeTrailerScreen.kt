@@ -104,6 +104,25 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontStyle
+import com.movie.app.best.data.model.TmdbCollection
+import com.movie.app.best.data.model.TmdbCompany
+import com.movie.app.best.data.model.TmdbDetails
+import com.movie.app.best.data.model.TmdbSeason
+import java.util.Locale
+
+private val PremiumRed = Color(0xFFE50914)
+private val PremiumRedText = Color(0xFFFF5A5F)
+private val PremiumGold = Color(0xFFF0C75E)
+private val PremiumGreen = Color(0xFF4ADE80)
+private val PremiumCard = Color(0xFF141418)
+private val PremiumLine = Color(0x16FFFFFF)
+private const val TMDB_IMG = "https://image.tmdb.org/t/p/"
 
 @Composable
 fun YoutubeTrailerScreen(
@@ -126,8 +145,8 @@ fun YoutubeTrailerScreen(
         }
     }
 
-    LaunchedEffect(imdbId) {
-        if (imdbId.isNotBlank()) trailerViewModel.loadData(imdbId)
+    LaunchedEffect(imdbId, isSeries) {
+        if (imdbId.isNotBlank()) trailerViewModel.loadData(imdbId, isSeries)
     }
 
     DisposableEffect(Unit) {
@@ -164,6 +183,7 @@ fun YoutubeTrailerScreen(
     }
 
     val trailerState by trailerViewModel.state.collectAsState()
+    val tmdb by trailerViewModel.tmdb.collectAsState()
 
     Column(
         modifier = Modifier
@@ -216,24 +236,35 @@ fun YoutubeTrailerScreen(
                         item { TrailerLoadingShimmer() }
                     }
                     is TrailerUiState.Success -> {
-                        item { TrailerInfoHeader(s.title, s.certificate?.rating ?: "") }
-                        item { Spacer(modifier = Modifier.height(12.dp)) }
-                        item { RatingRow(s.title) }
-                        item { Spacer(modifier = Modifier.height(12.dp)) }
+                        val t = tmdb
+                        item { PremiumHeader(s.title, s.certificate?.rating ?: "", t) }
                         if (s.title.genres.isNotEmpty()) {
                             item { GenreChips(s.title.genres) }
-                            item { Spacer(modifier = Modifier.height(12.dp)) }
                         }
                         if (s.title.plot.isNotBlank()) {
                             item { SynopsisSection(s.title.plot) }
-                            item { Spacer(modifier = Modifier.height(12.dp)) }
                         }
                         if (s.cast.isNotEmpty()) {
                             item { CastRow(s.cast, onCelebClick) }
-                            item { Spacer(modifier = Modifier.height(12.dp)) }
                         }
-                        item { CrewSection(s.title) }
-                        item { Spacer(modifier = Modifier.height(12.dp)) }
+                        if (s.title.directors.isNotEmpty()) {
+                            item { CrewSection(s.title) }
+                        }
+                        if (t != null && (t.budget > 0 || t.revenue > 0)) {
+                            item { BoxOfficeSection(t) }
+                        }
+                        val collection = t?.collection
+                        if (collection != null && collection.name.isNotBlank()) {
+                            item { CollectionSection(collection) }
+                        }
+                        val companies = t?.companies?.filter { it.name.isNotBlank() }.orEmpty()
+                        if (companies.isNotEmpty()) {
+                            item { StudiosSection(companies) }
+                        }
+                        val seasons = t?.seasons?.filter { it.episodeCount > 0 }.orEmpty()
+                        if (isSeries && seasons.isNotEmpty()) {
+                            item { SeasonsSection(seasons) }
+                        }
                         item { MoreDetailsSection(s.title) }
                     }
                     is TrailerUiState.Error -> {
@@ -260,28 +291,33 @@ fun YoutubeTrailerScreen(
 }
 
 @Composable
-private fun TrailerInfoHeader(title: ImdbTitleDetails, certificate: String) {
+private fun PremiumHeader(title: ImdbTitleDetails, certificate: String, tmdb: TmdbDetails?) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 18.dp, vertical = 8.dp)
+            .padding(horizontal = 20.dp)
+            .padding(top = 8.dp, bottom = 4.dp)
     ) {
         Text(
             text = title.primaryTitle,
             color = Color.White,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
-            lineHeight = 28.sp
+            fontSize = 28.sp,
+            fontWeight = FontWeight.ExtraBold,
+            lineHeight = 32.sp,
+            letterSpacing = (-0.5).sp
         )
-        if (title.originalTitle != null && title.originalTitle != title.primaryTitle) {
+        val tagline = tmdb?.tagline.orEmpty()
+        if (tagline.isNotBlank()) {
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = title.originalTitle,
-                color = Color.White.copy(alpha = 0.4f),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Normal
+                text = "\u201C$tagline\u201D",
+                color = PremiumGold,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Medium,
+                fontStyle = FontStyle.Italic
             )
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(14.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -296,12 +332,141 @@ private fun TrailerInfoHeader(title: ImdbTitleDetails, certificate: String) {
                 InfoBadge(text = runtime)
             }
             if (certificate.isNotBlank()) {
-                InfoBadge(text = certificate, color = Color(0xFFE50914))
+                InfoBadge(text = certificate, color = PremiumRedText)
             }
             if (title.type.isNotBlank() && title.type != "movie") {
                 InfoBadge(text = title.type.replaceFirstChar { it.uppercase() })
             }
         }
+        if (title.ratingValue > 0 || tmdb != null) {
+            Spacer(modifier = Modifier.height(16.dp))
+            RatingHeroCard(title, tmdb)
+        }
+    }
+}
+
+@Composable
+private fun RatingHeroCard(title: ImdbTitleDetails, tmdb: TmdbDetails?) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(PremiumCard)
+            .border(1.dp, PremiumLine, RoundedCornerShape(20.dp))
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        RatingRing(title.ratingValue)
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (title.voteCount > 0) {
+                    MetaChip("${formatVoteCount(title.voteCount)} votes")
+                }
+                val pop = tmdb?.popularity ?: 0.0
+                if (pop > 0) {
+                    MetaChip("${pop.toInt()}% popular")
+                }
+            }
+            val status = tmdb?.status.orEmpty()
+            if (status.isNotBlank()) {
+                val green = status.equals("Released", true) || status.equals("Returning Series", true)
+                Text(
+                    text = status,
+                    color = if (green) PremiumGreen else Color.White.copy(alpha = 0.55f),
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RatingRing(rating: Double, modifier: Modifier = Modifier) {
+    val frac = (rating / 10.0).coerceIn(0.0, 1.0).toFloat()
+    Box(modifier = modifier.size(78.dp), contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val stroke = 6.dp.toPx()
+            val d = size.minDimension - stroke
+            val topLeft = Offset((size.width - d) / 2f, (size.height - d) / 2f)
+            val arcSize = Size(d, d)
+            drawArc(
+                color = Color.White.copy(alpha = 0.08f),
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = stroke, cap = StrokeCap.Round)
+            )
+            drawArc(
+                color = PremiumGold,
+                startAngle = -90f,
+                sweepAngle = 360f * frac,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = stroke, cap = StrokeCap.Round)
+            )
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = String.format("%.1f", rating),
+                color = Color.White,
+                fontSize = 21.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+            Text(
+                text = "/10",
+                color = Color.White.copy(alpha = 0.4f),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+}
+
+@Composable
+private fun MetaChip(text: String) {
+    Text(
+        text = text,
+        color = Color.White.copy(alpha = 0.68f),
+        fontSize = 11.5.sp,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color.White.copy(alpha = 0.06f))
+            .border(1.dp, PremiumLine, RoundedCornerShape(50))
+            .padding(horizontal = 11.dp, vertical = 5.dp)
+    )
+}
+
+@Composable
+private fun SectionHeader(text: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(bottom = 12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .width(4.dp)
+                .height(20.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(Brush.verticalGradient(listOf(PremiumRed, PremiumRedText)))
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(
+            text = text,
+            color = Color.White,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = (-0.2).sp
+        )
     }
 }
 
@@ -319,81 +484,296 @@ private fun InfoBadge(text: String, color: Color = Color.White.copy(alpha = 0.7f
     )
 }
 
+private fun formatMoney(v: Long): String {
+    if (v <= 0) return "\u2014"
+    return when {
+        v >= 1_000_000_000L -> "$" + String.format(Locale.US, "%.2f", v / 1_000_000_000.0).trimEnd('0').trimEnd('.') + "B"
+        v >= 1_000_000L -> "$" + String.format(Locale.US, "%.1f", v / 1_000_000.0).trimEnd('0').trimEnd('.') + "M"
+        v >= 1_000L -> "$" + (v / 1_000L) + "K"
+        else -> "$$v"
+    }
+}
+
+private fun fullMoney(v: Long): String =
+    if (v <= 0) "\u2014" else "$" + String.format(Locale.US, "%,d", v)
+
 @Composable
-private fun RatingRow(title: ImdbTitleDetails) {
-    if (title.ratingValue <= 0 && title.metacriticScore <= 0) return
-    Row(
+private fun BoxOfficeSection(tmdb: TmdbDetails) {
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 18.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 20.dp)
+            .padding(top = 18.dp)
     ) {
-        if (title.ratingValue > 0) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+        SectionHeader("Box Office")
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(PremiumCard)
+                .border(1.dp, PremiumLine, RoundedCornerShape(20.dp))
+                .padding(18.dp)
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "BUDGET",
+                        color = Color.White.copy(alpha = 0.38f),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = formatMoney(tmdb.budget),
+                        color = Color.White,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "WORLDWIDE",
+                        color = Color.White.copy(alpha = 0.38f),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = if (tmdb.revenue > 0) formatMoney(tmdb.revenue) else "Not reported",
+                        color = if (tmdb.revenue > 0) PremiumGreen else Color.White.copy(alpha = 0.5f),
+                        fontSize = if (tmdb.revenue > 0) 24.sp else 14.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
+            val roi = if (tmdb.budget > 0 && tmdb.revenue > 0) {
+                (tmdb.revenue.toDouble() / tmdb.budget * 100).toInt()
+            } else 0
+            Spacer(modifier = Modifier.height(16.dp))
+            Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF1A1A1A))
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = 0.07f))
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Star,
-                    contentDescription = null,
-                    tint = Color(0xFFF5C518),
-                    modifier = Modifier.size(18.dp)
+                if (roi > 0) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth((roi / 200f).coerceIn(0f, 1f))
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(50))
+                            .background(PremiumGreen)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(
+                    text = "Gross vs budget",
+                    color = Color.White.copy(alpha = 0.38f),
+                    fontSize = 11.5.sp
                 )
                 Text(
-                    text = String.format("%.1f", title.ratingValue),
+                    text = if (roi > 0) "$roi%" else "\u2014",
+                    color = if (roi > 0) PremiumGreen else Color.White.copy(alpha = 0.4f),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "Budget ${fullMoney(tmdb.budget)} \u00B7 Gross ${fullMoney(tmdb.revenue)}",
+            color = Color.White.copy(alpha = 0.32f),
+            fontSize = 11.sp
+        )
+    }
+}
+
+@Composable
+private fun CollectionSection(collection: TmdbCollection) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .padding(top = 18.dp)
+    ) {
+        SectionHeader("Collection")
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(PremiumCard)
+                .border(1.dp, PremiumLine, RoundedCornerShape(20.dp))
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            val poster = collection.posterPath
+            if (!poster.isNullOrBlank()) {
+                AsyncImage(
+                    model = TMDB_IMG + "w200" + poster,
+                    contentDescription = collection.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(width = 64.dp, height = 96.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "FRANCHISE",
+                    color = PremiumGold,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.4.sp
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = collection.name,
                     color = Color.White,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "(${formatVoteCount(title.voteCount)})",
+                    text = "Part of the ${collection.name}",
                     color = Color.White.copy(alpha = 0.5f),
                     fontSize = 12.sp
                 )
             }
         }
-        if (title.metacriticScore > 0) {
+    }
+}
+
+@Composable
+private fun StudiosSection(companies: List<TmdbCompany>) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .padding(top = 18.dp)
+    ) {
+        SectionHeader("Studios")
+        companies.chunked(2).forEach { row ->
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF1A1A1A))
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(
-                            when {
-                                title.metacriticScore >= 75 -> Color(0xFF4CAF50)
-                                title.metacriticScore >= 50 -> Color(0xFFFFA726)
-                                else -> Color(0xFFEF4444)
-                            }
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = title.metacriticScore.toString(),
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                row.forEach { c -> StudioChip(c, Modifier.weight(1f)) }
+                if (row.size == 1) Spacer(modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudioChip(company: TmdbCompany, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(PremiumCard)
+            .border(1.dp, PremiumLine, RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(0xFF0D0D10)),
+            contentAlignment = Alignment.Center
+        ) {
+            val logo = company.logoPath
+            if (!logo.isNullOrBlank()) {
+                AsyncImage(
+                    model = TMDB_IMG + "w92" + logo,
+                    contentDescription = company.name,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(22.dp)
+                )
+            } else {
                 Text(
-                    text = "Metacritic",
+                    text = company.name.take(1).uppercase(),
                     color = Color.White.copy(alpha = 0.6f),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold
                 )
             }
         }
+        Text(
+            text = company.name,
+            color = Color.White.copy(alpha = 0.85f),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun SeasonsSection(seasons: List<TmdbSeason>) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .padding(top = 18.dp)
+    ) {
+        SectionHeader("Seasons")
+        seasons.chunked(2).forEach { row ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                row.forEach { s -> SeasonTile(s, Modifier.weight(1f)) }
+                if (row.size == 1) Spacer(modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeasonTile(season: TmdbSeason, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(PremiumCard)
+            .border(1.dp, PremiumLine, RoundedCornerShape(16.dp))
+            .padding(14.dp)
+    ) {
+        Text(
+            text = if (season.seasonNumber == 0) "SPECIAL" else "SEASON ${season.seasonNumber}",
+            color = PremiumRedText,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 1.sp
+        )
+        Spacer(modifier = Modifier.height(5.dp))
+        Text(
+            text = season.name,
+            color = Color.White,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = (season.airDate ?: "Upcoming") + " \u00B7 ${season.episodeCount} eps",
+            color = Color.White.copy(alpha = 0.45f),
+            fontSize = 11.sp
+        )
     }
 }
 
@@ -408,19 +788,26 @@ private fun formatVoteCount(count: Int): String {
 @Composable
 private fun GenreChips(genres: List<String>) {
     LazyRow(
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        modifier = Modifier.padding(top = 18.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         items(genres) { genre ->
             Text(
                 text = genre,
-                color = Color(0xFFE50914),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
+                color = PremiumRedText,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.3.sp,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Color(0xFFE50914).copy(alpha = 0.12f))
-                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(PremiumRed.copy(alpha = 0.18f), PremiumRed.copy(alpha = 0.06f))
+                        )
+                    )
+                    .border(1.dp, PremiumRed.copy(alpha = 0.5f), RoundedCornerShape(50))
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
             )
         }
     }
@@ -432,15 +819,10 @@ private fun SynopsisSection(plot: String) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 18.dp)
+            .padding(horizontal = 20.dp)
+            .padding(top = 18.dp)
     ) {
-        Text(
-            text = "Synopsis",
-            color = Color.White,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(modifier = Modifier.height(6.dp))
+        SectionHeader("Synopsis")
         Text(
             text = plot,
             color = Color.White.copy(alpha = 0.65f),
@@ -466,19 +848,16 @@ private fun SynopsisSection(plot: String) {
 @Composable
 private fun CastRow(cast: List<ImdbCredit>, onCelebClick: (String, String) -> Unit = { _, _ -> }) {
     Column(
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 18.dp)
     ) {
-        Text(
-            text = "Cast",
-            color = Color.White,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 18.dp)
-        )
-        Spacer(modifier = Modifier.height(10.dp))
+        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+            SectionHeader("Cast")
+        }
         LazyRow(
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             items(cast) { credit ->
                 CastCard(credit, onCelebClick)
@@ -558,8 +937,10 @@ private fun CrewSection(title: ImdbTitleDetails) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 18.dp)
+            .padding(horizontal = 20.dp)
+            .padding(top = 18.dp)
     ) {
+        SectionHeader("Crew")
         CrewItem(label = "Director", value = title.directorsText)
     }
 }
@@ -567,21 +948,23 @@ private fun CrewSection(title: ImdbTitleDetails) {
 @Composable
 private fun CrewItem(label: String, value: String) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
             text = label,
             color = Color.White.copy(alpha = 0.4f),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.width(70.dp)
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.width(88.dp)
         )
         Text(
             text = value,
-            color = Color.White.copy(alpha = 0.8f),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Normal
+            color = Color.White.copy(alpha = 0.85f),
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.Medium
         )
     }
 }
@@ -602,18 +985,12 @@ private fun MoreDetailsSection(title: ImdbTitleDetails) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 18.dp)
+            .padding(horizontal = 20.dp)
+            .padding(top = 18.dp)
     ) {
-        Text(
-            text = "Details",
-            color = Color.White,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(modifier = Modifier.height(10.dp))
+        SectionHeader("Details")
         details.forEach { (label, value) ->
             CrewItem(label = label, value = value)
-            Spacer(modifier = Modifier.height(6.dp))
         }
     }
 }
