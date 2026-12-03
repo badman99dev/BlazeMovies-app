@@ -15,14 +15,10 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** Brand tint used by the premium press feedback (glow + border + overlay). */
-val PressGlowRed = Color(0xFFE50914)
-val PressGlowBorder = Color(0xFFFF787C)
-
 /**
- * Distance-based "G · Premium" press feedback: the surface springs down to 0.94 scale
- * and casts a soft red glow while held. Pair it with an animated red tint overlay and
- * a border colour flash at the call site (using [PremiumPress.pressed]).
+ * Tactile press feedback: the surface springs down to [pressedScale] while held.
+ * An optional coloured [glowColor] adds a soft cast shadow; leave it null for a
+ * plain scale-only reaction (the default).
  */
 class PremiumPress(val pressed: Boolean, val modifier: Modifier)
 
@@ -30,8 +26,8 @@ class PremiumPress(val pressed: Boolean, val modifier: Modifier)
 fun rememberPremiumPress(
     interactionSource: InteractionSource,
     shape: Shape,
-    glowColor: Color = PressGlowRed,
     pressedScale: Float = 0.94f,
+    glowColor: Color? = null,
     glowElevation: Dp = 18.dp,
 ): PremiumPress {
     val pressed by interactionSource.collectIsPressedAsState()
@@ -43,14 +39,15 @@ fun rememberPremiumPress(
         ),
         label = "premium_press_scale"
     )
-    val modifier = Modifier
-        .scale(scale)
-        .shadow(
+    var modifier: Modifier = Modifier.scale(scale)
+    if (glowColor != null) {
+        modifier = modifier.shadow(
             elevation = if (pressed) glowElevation else 0.dp,
             shape = shape,
             clip = false,
             ambientColor = glowColor,
             spotColor = glowColor
         )
+    }
     return PremiumPress(pressed, modifier)
 }

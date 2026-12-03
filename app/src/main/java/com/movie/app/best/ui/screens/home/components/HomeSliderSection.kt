@@ -58,8 +58,6 @@ import coil.compose.AsyncImage
 import com.movie.app.best.data.model.SliderItem
 import com.movie.app.best.util.SliderKind
 import com.movie.app.best.util.SliderLink
-import com.movie.app.best.ui.components.PressGlowBorder
-import com.movie.app.best.ui.components.PressGlowRed
 import com.movie.app.best.ui.components.rememberPremiumPress
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -301,7 +299,7 @@ private fun GlassActionButton(icon: ImageVector, description: String, onClick: (
         label = "glass_action_tint"
     )
     val borderColor by animateColorAsState(
-        targetValue = if (press.pressed) PressGlowBorder else Color.White.copy(alpha = 0.55f),
+        targetValue = if (press.pressed) Color.White.copy(alpha = 0.8f) else Color.White.copy(alpha = 0.55f),
         animationSpec = tween(140),
         label = "glass_action_border"
     )
@@ -324,7 +322,7 @@ private fun GlassActionButton(icon: ImageVector, description: String, onClick: (
                 .matchParentSize()
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color.White.copy(alpha = 0.42f), PressGlowRed.copy(alpha = 0.30f))
+                        listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.28f))
                     )
                 )
                 .alpha(tint)
@@ -337,19 +335,13 @@ private fun GlassActionButton(icon: ImageVector, description: String, onClick: (
 private fun PlayActionButton(onClick: () -> Unit) {
     val shape = RoundedCornerShape(21.dp)
     val interactionSource = remember { MutableInteractionSource() }
-    val press = rememberPremiumPress(interactionSource, shape, glowElevation = 22.dp)
-    val borderColor by animateColorAsState(
-        targetValue = if (press.pressed) PressGlowBorder else Color.Transparent,
-        animationSpec = tween(140),
-        label = "play_border"
-    )
+    val press = rememberPremiumPress(interactionSource, shape)
     Box(
         modifier = Modifier
             .size(64.dp)
             .then(press.modifier)
             .clip(shape)
             .background(Color.White)
-            .border(1.5.dp, borderColor, shape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -371,17 +363,11 @@ private fun WatchLivePill(onClick: () -> Unit) {
     val shape = RoundedCornerShape(24.dp)
     val interactionSource = remember { MutableInteractionSource() }
     val press = rememberPremiumPress(interactionSource, shape)
-    val borderColor by animateColorAsState(
-        targetValue = if (press.pressed) PressGlowBorder else Color.Transparent,
-        animationSpec = tween(140),
-        label = "watch_live_border"
-    )
     Row(
         modifier = Modifier
             .then(press.modifier)
             .clip(shape)
             .background(Color.White)
-            .border(1.5.dp, borderColor, shape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,

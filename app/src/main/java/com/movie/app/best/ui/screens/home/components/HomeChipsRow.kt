@@ -39,8 +39,6 @@ import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import com.movie.app.best.data.model.ChipItem
 import com.movie.app.best.data.model.UnifiedChannel
-import com.movie.app.best.ui.components.PressGlowBorder
-import com.movie.app.best.ui.components.PressGlowRed
 import com.movie.app.best.ui.components.rememberPremiumPress
 
 private val PillShape = RoundedCornerShape(50)
@@ -117,7 +115,7 @@ private fun ChipPill(
         label = "chip_press_tint"
     )
     val borderColor by animateColorAsState(
-        targetValue = if (press.pressed) PressGlowBorder else GlassBorder,
+        targetValue = if (press.pressed) Color.White.copy(alpha = 0.6f) else GlassBorder,
         animationSpec = tween(140),
         label = "chip_press_border"
     )
@@ -140,7 +138,7 @@ private fun ChipPill(
                 .matchParentSize()
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color.White.copy(alpha = 0.42f), PressGlowRed.copy(alpha = 0.30f))
+                        listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.28f))
                     )
                 )
                 .alpha(tint)
