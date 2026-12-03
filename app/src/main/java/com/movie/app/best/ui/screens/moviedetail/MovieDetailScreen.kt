@@ -65,7 +65,9 @@ fun MovieDetailScreen(
     val authState by authViewModel.uiState.collectAsState()
     var showLoginDialog by remember { mutableStateOf(false) }
     var showComments by remember { mutableStateOf(false) }
+    var showPGInfo by remember { mutableStateOf(false) }
     val commentsViewModel: CommentsViewModel = hiltViewModel()
+    val pgInfoViewModel: PGInfoViewModel = hiltViewModel()
     var lastTap by remember { mutableStateOf(Offset.Unspecified) }
     var rootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val gate: (() -> Unit) -> Unit = { action ->
@@ -157,6 +159,7 @@ fun MovieDetailScreen(
                     onWatchClick       = onWatchClick,
                     onDownloadClick    = { showDownloadSheet = true },
                     onCommentClick     = { showComments = true },
+                    onPGInfoClick      = { showPGInfo = true },
                     onRequestStream    = { gate { viewModel.requestStream() } },
                     onSeriesClick      = onSeriesClick,
                     onToggleBookmark   = { gate { viewModel.toggleBookmark() } },
@@ -257,6 +260,14 @@ fun MovieDetailScreen(
             )
         }
 
+        if (showPGInfo && uiState.movie != null) {
+            PGInfoSheet(
+                imdbId = uiState.movie!!.imdbId,
+                onDismiss = { showPGInfo = false },
+                viewModel = pgInfoViewModel
+            )
+        }
+
         if (uiState.showReportWaiting) {
             Box(
                 modifier = Modifier
@@ -331,6 +342,7 @@ private fun MovieDetailContent(
     onWatchClick: (String, String, String, String, Boolean, String, String, String, String, String, String) -> Unit,
     onDownloadClick: () -> Unit,
     onCommentClick: () -> Unit,
+    onPGInfoClick: () -> Unit,
     onRequestStream: () -> Unit,
     onSeriesClick: (String, String) -> Unit,
     onToggleBookmark: () -> Unit,
@@ -432,6 +444,7 @@ private fun MovieDetailContent(
                 onLikeClick     = onToggleLike,
                 onRequestStream = onRequestStream,
                 onCommentClick  = onCommentClick,
+                onPGInfoClick   = onPGInfoClick,
                 onShareClick    = { ShareLinks.share(context, ShareLinks.movie(movie.slug), movie.title) },
                 onTrailerClick  = { onTrailerClick(movie.youtubeId, movie.title, movie.imdbId, movie.isSeries) }
             )

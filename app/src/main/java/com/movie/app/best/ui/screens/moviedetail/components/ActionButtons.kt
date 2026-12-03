@@ -59,7 +59,8 @@ fun DetailActionButtons(
     onRequestStream: () -> Unit,
     onCommentClick: () -> Unit = {},
     onShareClick: () -> Unit = {},
-    onTrailerClick: () -> Unit = {}
+    onTrailerClick: () -> Unit = {},
+    onPGInfoClick: () -> Unit = {}
 ) {
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
     val compact = screenWidth < 380.dp
@@ -172,21 +173,21 @@ fun DetailActionButtons(
 
         Spacer(Modifier.height(10.dp))
 
-        // ── Row B: Like · My List · Comment · Share · Trailer ──
+        // ── Row B: PG Info · My List · Comment · Share · Trailer ──
+        // (Like button temporarily hidden — isLiked/onLikeClick state kept intact)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(0.dp),
             verticalAlignment = Alignment.Top
         ) {
-            AnimatedActionIconButton(
+            ActionIconButton(
                 modifier = Modifier.weight(1f),
-                icon = if (isLiked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                label = if (isLiked) "Liked" else "Like",
-                isActive = isLiked,
-                activeTint = Color(0xFFFF1744),
+                icon = Icons.Default.Info,
+                label = "PG Info",
+                tint = Color.White.copy(alpha = 0.85f),
                 iconSize = iconSize,
                 labelSize = labelSize,
-                onClick = onLikeClick
+                onClick = onPGInfoClick
             )
 
             AnimatedActionIconButton(

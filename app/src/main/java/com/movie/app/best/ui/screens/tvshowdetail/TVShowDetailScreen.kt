@@ -111,6 +111,8 @@ import com.movie.app.best.ui.components.StorylineWarningBadge
 import com.movie.app.best.ui.screens.auth.AuthViewModel
 import com.movie.app.best.ui.screens.moviedetail.components.CommentsSheet
 import com.movie.app.best.ui.screens.moviedetail.components.CommentsViewModel
+import com.movie.app.best.ui.screens.moviedetail.components.PGInfoSheet
+import com.movie.app.best.ui.screens.moviedetail.components.PGInfoViewModel
 import com.movie.app.best.ui.screens.moviedetail.components.DetailActionButtons
 import com.movie.app.best.ui.screens.moviedetail.components.DetailHeroSection
 import com.movie.app.best.ui.screens.moviedetail.components.InterestChipsRow
@@ -154,7 +156,9 @@ fun TVShowDetailScreen(
     val authState by authViewModel.uiState.collectAsState()
     var showLoginDialog by remember { mutableStateOf(false) }
     var showComments by remember { mutableStateOf(false) }
+    var showPGInfo by remember { mutableStateOf(false) }
     val commentsViewModel: CommentsViewModel = hiltViewModel()
+    val pgInfoViewModel: PGInfoViewModel = hiltViewModel()
     var lastTap by remember { mutableStateOf(Offset.Unspecified) }
     var rootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val gate: (() -> Unit) -> Unit = { action ->
@@ -258,6 +262,7 @@ fun TVShowDetailScreen(
                     onTrailerClick = onTrailerClick,
                     onWatchNow = onWatchNow,
                     onCommentClick = { showComments = true },
+                    onPGInfoClick = { showPGInfo = true },
                     onRequestStream = { gate { viewModel.requestStream() } },
                     onOpenEpisodeDownloadSheet = { links, title -> openEpisodeDownloadSheet(links, title) },
                     onToggleBookmark = { gate { viewModel.toggleBookmark() } },
@@ -388,6 +393,14 @@ fun TVShowDetailScreen(
             )
         }
 
+        if (showPGInfo && uiState.series != null) {
+            PGInfoSheet(
+                imdbId = uiState.series!!.imdbId,
+                onDismiss = { showPGInfo = false },
+                viewModel = pgInfoViewModel
+            )
+        }
+
         if (showDownloadSheet && sheetDownloadLinks.isNotEmpty()) {
             androidx.compose.material3.ModalBottomSheet(
                 onDismissRequest = { showDownloadSheet = false },
@@ -455,6 +468,7 @@ private fun TVShowDetailContent(
     onTrailerClick: (youtubeId: String, title: String, imdbId: String, isSeries: Boolean) -> Unit = { _, _, _, _ -> },
     onWatchNow: (imdbId: String, title: String, movieId: String, slug: String, targetSeason: Int, cast: String, director: String, description: String, genres: String) -> Unit,
     onCommentClick: () -> Unit,
+    onPGInfoClick: () -> Unit,
     onRequestStream: () -> Unit,
     onOpenEpisodeDownloadSheet: (List<DownloadLink>, String) -> Unit,
     onToggleBookmark: () -> Unit,
@@ -562,6 +576,7 @@ private fun TVShowDetailContent(
             onLikeClick = onToggleLike,
             onRequestStream = onRequestStream,
             onCommentClick = onCommentClick,
+            onPGInfoClick = onPGInfoClick,
             onShareClick = { ShareLinks.share(context, ShareLinks.series(series.slug), series.title) },
             onTrailerClick = { onTrailerClick(series.youtubeId, series.title, series.imdbId, true) }
         )
