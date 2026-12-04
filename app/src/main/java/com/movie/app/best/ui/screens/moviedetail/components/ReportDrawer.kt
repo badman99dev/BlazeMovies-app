@@ -113,16 +113,14 @@ fun ReportDrawer(
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF15151B), Color(0xFF0F0F14), Color(0xFF0D0D11))
-                ),
-                RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+                Color(0xFF000000),
+                RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
             )
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 28.dp)
+                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 18.dp)
         ) {
             Box(
                 modifier = Modifier

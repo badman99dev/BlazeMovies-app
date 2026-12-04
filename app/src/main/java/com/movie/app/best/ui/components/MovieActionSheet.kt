@@ -17,6 +17,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.BookmarkAdded
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,6 +50,7 @@ import com.movie.app.best.data.repository.FirebaseRepository
 import com.movie.app.best.data.repository.MyListRefreshState
 import com.movie.app.best.data.settings.ModerationSettings
 import com.movie.app.best.data.settings.UnblurState
+import com.movie.app.best.util.ShareLinks
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -150,6 +154,7 @@ fun MovieActionSheetHost(
 
     val movie = MovieActionsState.current ?: return
 
+    val context = LocalContext.current
     val key = "poster:${movie.slug}"
     val isBlurCandidate = ModerationSettings.effectiveShouldBlur(movie)
     val revealed = UnblurState.isRevealed(key)
@@ -219,6 +224,32 @@ fun MovieActionSheetHost(
                     MovieActionsState.dismiss()
                 } else {
                     viewModel.toggleBookmark(movie)
+                    MovieActionsState.dismiss()
+                }
+            }
+
+            SheetActionRow(
+                icon = Icons.Default.Share,
+                label = "Share"
+            ) {
+                val link = if (movie.isSeries) {
+                    ShareLinks.series(movie.slug)
+                } else {
+                    ShareLinks.movie(movie.slug)
+                }
+                ShareLinks.share(context, link, movie.title)
+                MovieActionsState.dismiss()
+            }
+
+            SheetActionRow(
+                icon = Icons.Default.Flag,
+                label = "Report"
+            ) {
+                if (!viewModel.isLoggedIn()) {
+                    MovieActionsState.promptLogin()
+                    MovieActionsState.dismiss()
+                } else {
+                    MovieReportState.show(movie)
                     MovieActionsState.dismiss()
                 }
             }

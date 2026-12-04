@@ -97,6 +97,7 @@ import com.movie.app.best.data.model.UpdateResponse
 import com.movie.app.best.ui.components.AppDrawerContent
 import com.movie.app.best.ui.components.DrawerLinkRouter
 import com.movie.app.best.ui.components.MovieActionSheetHost
+import com.movie.app.best.ui.components.MovieReportHost
 import android.widget.Toast
 import com.movie.app.best.ui.navigation.AppDeepLinkRouter
 import com.movie.app.best.ui.navigation.AppNavigation
@@ -543,6 +544,9 @@ fun MainContent(
                         navController.navigate(Screen.Login.route) { launchSingleTop = true }
                     }
                 )
+
+                // Shared report bottom sheet (opened from the grid action sheet).
+                MovieReportHost()
             }
         }
     }

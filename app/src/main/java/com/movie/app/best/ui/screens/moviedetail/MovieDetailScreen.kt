@@ -32,6 +32,7 @@ import com.movie.app.best.ui.components.CelebrationOverlay
 import com.movie.app.best.ui.components.ErrorView
 import com.movie.app.best.ui.components.LoginRequiredDialog
 import com.movie.app.best.ui.components.QualityConfirmDialog
+import com.movie.app.best.ui.components.ReportSheetScaffold
 import com.movie.app.best.ui.components.SkeletonDetailPage
 import com.movie.app.best.ui.components.StorylineWarningBadge
 import com.movie.app.best.ui.components.CollapsibleCrewRow
@@ -221,13 +222,7 @@ fun MovieDetailScreen(
         )
 
         if (uiState.showReportDrawer) {
-            androidx.compose.material3.ModalBottomSheet(
-                onDismissRequest = viewModel::closeReportDrawer,
-                containerColor = Color.Transparent,
-                dragHandle = null,
-                tonalElevation = 0.dp,
-                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-            ) {
+            ReportSheetScaffold(onDismiss = viewModel::closeReportDrawer) {
                 ReportDrawer(
                     movieId = uiState.movie?.id ?: 0,
                     currentModeration = uiState.movie?.contentModeration,
