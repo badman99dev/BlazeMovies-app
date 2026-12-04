@@ -73,7 +73,7 @@ fun PGInfoSheet(
         containerColor = Color.Transparent,
         dragHandle = null,
         tonalElevation = 0.dp,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
     ) {
         Column(
