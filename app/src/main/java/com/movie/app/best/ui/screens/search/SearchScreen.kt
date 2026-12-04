@@ -1,7 +1,9 @@
 package com.movie.app.best.ui.screens.search
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -89,6 +91,7 @@ import com.movie.app.best.data.model.Zee5Bucket
 import com.movie.app.best.data.model.Zee5Item
 import com.movie.app.best.data.settings.ModerationSettings
 import com.movie.app.best.ui.components.BlurredContent
+import com.movie.app.best.ui.components.MovieActionsState
 import com.movie.app.best.ui.components.SkeletonPosterCard
 import com.movie.app.best.ui.screens.home.components.LiveChannelsCarousel
 import com.movie.app.best.ui.screens.home.components.QualityBadge
@@ -605,17 +608,22 @@ fun SearchResultsView(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MeiliResultCard(hit: MeiliHit, onClick: () -> Unit) {
     val movie = remember(hit) { hit.toMovie() }
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = { MovieActionsState.show(movie) }
+            )
             .clip(RoundedCornerShape(4.dp))
     ) {
         BlurredContent(
             shouldBlur = ModerationSettings.effectiveShouldBlur(movie),
+            unblurKey = "poster:${movie.slug}",
             modifier = Modifier.fillMaxSize()
         ) {
             AsyncImage(

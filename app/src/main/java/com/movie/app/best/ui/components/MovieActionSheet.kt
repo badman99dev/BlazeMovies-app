@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -124,6 +126,7 @@ fun MovieActionSheetHost(viewModel: MovieActionsViewModel = hiltViewModel()) {
         containerColor = Color.Transparent,
         dragHandle = null,
         tonalElevation = 0.dp,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
     ) {
         Column(
@@ -131,6 +134,7 @@ fun MovieActionSheetHost(viewModel: MovieActionsViewModel = hiltViewModel()) {
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
                 .background(Color(0xFF000000))
+                .navigationBarsPadding()
                 .padding(bottom = 14.dp)
         ) {
             Box(

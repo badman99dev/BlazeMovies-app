@@ -73,6 +73,7 @@ fun PGInfoSheet(
         containerColor = Color.Transparent,
         dragHandle = null,
         tonalElevation = 0.dp,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
     ) {
         Column(
@@ -80,6 +81,7 @@ fun PGInfoSheet(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
                 .background(SheetBg)
+                .navigationBarsPadding()
         ) {
             Box(
                 modifier = Modifier

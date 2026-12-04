@@ -37,26 +37,34 @@ fun BlurredContent(
 ) {
     val revealed = UnblurState.isRevealed(unblurKey)
     val blurNow = shouldBlur && !revealed
+
+    // Detail media group: keep the long-press wrap alive in both states so the
+    // user can unblur and also re-blur the same group.
+    if (inlineUnblur && unblurKey != null && shouldBlur && UnblurSettings.cachedEnabled) {
+        InlineUnblurWrap(unblurKey = unblurKey, enabled = true, modifier = modifier) {
+            Box {
+                if (blurNow) {
+                    Box(modifier = Modifier.blur(blurRadius.dp)) {
+                        content()
+                    }
+                    BlurBadge(modifier = Modifier.align(Alignment.Center))
+                } else {
+                    content()
+                }
+            }
+        }
+        return
+    }
+
     if (!blurNow) {
         content()
         return
     }
-    if (inlineUnblur && unblurKey != null && UnblurSettings.cachedEnabled) {
-        InlineUnblurWrap(unblurKey = unblurKey, enabled = true, modifier = modifier) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                Box(modifier = Modifier.blur(blurRadius.dp)) {
-                    content()
-                }
-                BlurBadge(modifier = Modifier.align(Alignment.Center))
-            }
+    Box(modifier = modifier) {
+        Box(modifier = Modifier.blur(blurRadius.dp)) {
+            content()
         }
-    } else {
-        Box(modifier = modifier) {
-            Box(modifier = Modifier.blur(blurRadius.dp)) {
-                content()
-            }
-            BlurBadge(modifier = Modifier.align(Alignment.Center))
-        }
+        BlurBadge(modifier = Modifier.align(Alignment.Center))
     }
 }
 

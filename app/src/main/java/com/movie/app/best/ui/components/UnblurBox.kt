@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
@@ -35,10 +37,11 @@ import androidx.compose.ui.unit.sp
 import com.movie.app.best.data.settings.UnblurState
 
 /**
- * Wraps [content] and, when [enabled], shows a black "Unblur" pill on a long press.
- * Tapping the pill reveals [unblurKey] in [UnblurState] (removing the blur). The
- * long-press gesture never consumes normal taps or scrolls, so existing click /
- * swipe behaviour on the wrapped content is preserved.
+ * Wraps [content] and, when [enabled], shows a black pill on a long press. When the
+ * [unblurKey] is still blurred the pill reads "Unblur" and reveals it; when it is
+ * already unblurred the pill reads "Blur" and re-blurs it. The long-press gesture
+ * never consumes normal taps or scrolls, so existing click / swipe behaviour on the
+ * wrapped content is preserved.
  */
 @Composable
 fun InlineUnblurWrap(
@@ -48,6 +51,7 @@ fun InlineUnblurWrap(
     content: @Composable () -> Unit
 ) {
     var showPill by remember { mutableStateOf(false) }
+    val revealed = UnblurState.isRevealed(unblurKey)
 
     Box(
         modifier = modifier.pointerInput(unblurKey, enabled) {
@@ -78,9 +82,11 @@ fun InlineUnblurWrap(
                 contentAlignment = Alignment.Center
             ) {
                 UnblurPill(
+                    icon = if (revealed) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                    label = if (revealed) "Blur" else "Unblur",
                     onClick = {
                         showPill = false
-                        UnblurState.reveal(unblurKey)
+                        if (revealed) UnblurState.hide(unblurKey) else UnblurState.reveal(unblurKey)
                     }
                 )
             }
@@ -92,7 +98,8 @@ fun InlineUnblurWrap(
 fun UnblurPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    label: String = "Unblur"
+    label: String = "Unblur",
+    icon: ImageVector = Icons.Default.Visibility
 ) {
     Row(
         modifier = modifier
@@ -104,7 +111,7 @@ fun UnblurPill(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
-            imageVector = Icons.Default.Visibility,
+            imageVector = icon,
             contentDescription = null,
             tint = Color.White,
             modifier = Modifier.size(18.dp)
