@@ -85,6 +85,46 @@ object ModerationSettings {
         return contentModeration?.isScreenshotsSexual == true
     }
 
+    /**
+     * Union of every blur signal — backend (screenshots/storyline), TMDB adult,
+     * IMDb parents-guide sexual above mild, and IMDb adult age rating. No source
+     * can remove another's signal: any one true value blurs. The only self-limit
+     * is that an adult age rating is cancelled when the parents guide explicitly
+     * reports sexual content as mild or lower (it never affects other sources).
+     */
+    fun shouldBlurMedia(
+        context: Context,
+        contentModeration: com.movie.app.best.data.model.ContentModeration?,
+        tmdbAdult: Boolean,
+        adultRating: Boolean,
+        pgSexualAboveMild: Boolean,
+        pgSexualMildOrLess: Boolean
+    ): Boolean {
+        if (!isEnabled(context)) return false
+        if (getMode(context) != MODE_BLUR) return false
+        val backend = contentModeration?.isScreenshotsSexual == true || contentModeration?.isStorylineSexual == true
+        val imdbRating = adultRating && !pgSexualMildOrLess
+        return backend || tmdbAdult || pgSexualAboveMild || imdbRating
+    }
+
+    /**
+     * "Mature Theme" storyline badge: backend storyline flag, parents-guide
+     * sexual above mild, or an adult age rating (with the same mild-or-lower
+     * self-limit as [shouldBlurMedia]).
+     */
+    fun shouldShowMatureBadge(
+        context: Context,
+        contentModeration: com.movie.app.best.data.model.ContentModeration?,
+        adultRating: Boolean,
+        pgSexualAboveMild: Boolean,
+        pgSexualMildOrLess: Boolean
+    ): Boolean {
+        if (!isEnabled(context)) return false
+        if (getMode(context) != MODE_BLUR) return false
+        val imdbRating = adultRating && !pgSexualMildOrLess
+        return contentModeration?.isStorylineSexual == true || pgSexualAboveMild || imdbRating
+    }
+
     fun shouldBlurStoryline(context: Context, contentModeration: com.movie.app.best.data.model.ContentModeration?): Boolean {
         if (!isEnabled(context)) return false
         if (getMode(context) != MODE_BLUR) return false

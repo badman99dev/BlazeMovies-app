@@ -13,6 +13,8 @@ import com.movie.app.best.data.model.MovieDetails
 import com.movie.app.best.data.model.ImdbTitleDetails
 import com.movie.app.best.data.model.CrewPerson
 import com.movie.app.best.data.remote.ImdbApiService
+import com.movie.app.best.data.remote.ImdxApiService
+import com.movie.app.best.data.util.evaluateTitleSafety
 import com.movie.app.best.data.model.Season
 import com.movie.app.best.data.debug.NetworkMonitor
 import com.movie.app.best.data.repository.DownloadRepository
@@ -44,6 +46,7 @@ class TVShowDetailViewModel @Inject constructor(
     private val downloadRepository: DownloadRepository,
     private val firebaseRepository: FirebaseRepository,
     private val imdbApi: ImdbApiService,
+    private val imdxApi: ImdxApiService,
     private val tmdbRepository: TmdbRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
@@ -64,11 +67,38 @@ class TVShowDetailViewModel @Inject constructor(
         if (key == tmdbLoadKey) return
         tmdbLoadKey = key
         viewModelScope.launch {
-            val urls = tmdbRepository.backdrops(imdbId, isSeries)
-            if (urls.isNotEmpty()) {
-                _uiState.update { it.copy(tmdbImages = urls) }
-            } else {
-                tmdbLoadKey = null
+            val media = tmdbRepository.mediaData(imdbId, isSeries)
+            _uiState.update { it.copy(tmdbImages = media.urls, tmdbAdult = media.adult) }
+            if (media.urls.isEmpty()) tmdbLoadKey = null
+        }
+    }
+
+    private var safetyLoadKey: String? = null
+
+    /**
+     * IMDb safety signals (parents guide sexual level + age certificate) fetched
+     * on detail load, in parallel with the TMDB media call.
+     */
+    private fun loadTitleSafety(imdbId: String) {
+        if (!imdbId.startsWith("tt")) return
+        if (imdbId == safetyLoadKey) return
+        safetyLoadKey = imdbId
+        viewModelScope.launch {
+            val guideDeferred = async { runCatching { imdxApi.getParentsGuide(imdbId) }.getOrNull() }
+            val certDeferred = async { runCatching { imdxApi.getCertificates(imdbId) }.getOrNull() }
+            val guide = guideDeferred.await()
+            val certs = certDeferred.await()
+            if (guide == null && certs == null) {
+                safetyLoadKey = null
+                return@launch
+            }
+            val safety = evaluateTitleSafety(guide, certs)
+            _uiState.update {
+                it.copy(
+                    adultRating = safety.adultRating,
+                    pgSexualAboveMild = safety.pgSexualAboveMild,
+                    pgSexualMildOrLess = safety.pgSexualMildOrLess
+                )
             }
         }
     }
@@ -132,6 +162,7 @@ class TVShowDetailViewModel @Inject constructor(
                                 )
                             }
                             loadTmdbImages(data.movie.imdbId, true)
+                            loadTitleSafety(data.movie.imdbId)
                             addToFirebaseHistory()
                             checkBookmarkAndLikeStatus()
                             if (!passedImdbId.startsWith("tt")) {
@@ -871,6 +902,10 @@ data class TVShowDetailUiState(
     val downloadLinks: List<DownloadLink> = emptyList(),
     val screenshots: List<String> = emptyList(),
     val tmdbImages: List<String> = emptyList(),
+    val tmdbAdult: Boolean = false,
+    val adultRating: Boolean = false,
+    val pgSexualAboveMild: Boolean = false,
+    val pgSexualMildOrLess: Boolean = false,
     val moreSeasons: List<Season> = emptyList(),
     val moreVersions: List<com.movie.app.best.data.model.Movie> = emptyList(),
 

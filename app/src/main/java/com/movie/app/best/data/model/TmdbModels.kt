@@ -8,7 +8,8 @@ data class TmdbFindResponse(
 )
 
 data class TmdbFindItem(
-    val id: Int = 0
+    val id: Int = 0,
+    val adult: Boolean = false
 )
 
 data class TmdbImagesResponse(
@@ -38,6 +39,7 @@ data class TmdbVideo(
 
 data class TmdbDetails(
     val id: Int = 0,
+    val adult: Boolean = false,
     val tagline: String = "",
     val status: String = "",
     val popularity: Double = 0.0,

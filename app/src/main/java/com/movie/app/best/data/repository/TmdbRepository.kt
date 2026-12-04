@@ -16,11 +16,16 @@ import javax.inject.Singleton
  * Flow: imdbId -> /3/find -> tmdbId -> /3/{movie|tv}/{id}/images -> backdrop urls.
  * The list is returned in reverse order (last backdrop first) and cached for 15 min.
  */
+data class TmdbMediaInfo(
+    val adult: Boolean = false,
+    val urls: List<String> = emptyList()
+)
+
 @Singleton
 class TmdbRepository @Inject constructor(
     private val api: TmdbApiService
 ) {
-    private data class Entry(val at: Long, val urls: List<String>)
+    private data class Entry(val at: Long, val urls: List<String>, val adult: Boolean)
 
     private val cache = ConcurrentHashMap<String, Entry>()
     private val trailerCache = ConcurrentHashMap<String, LongAndKey>()
@@ -31,31 +36,36 @@ class TmdbRepository @Inject constructor(
     private val imageBase = "https://image.tmdb.org/t/p/w780"
     private val maxImages = 60
 
-    suspend fun backdrops(imdbId: String, isSeries: Boolean): List<String> = withContext(Dispatchers.IO) {
+    suspend fun backdrops(imdbId: String, isSeries: Boolean): List<String> =
+        mediaData(imdbId, isSeries).urls
+
+    /**
+     * TMDB media for an IMDb id: the backdrops plus the `adult` flag from the
+     * same /3/find lookup (no extra network call). Cached for 15 min.
+     */
+    suspend fun mediaData(imdbId: String, isSeries: Boolean): TmdbMediaInfo = withContext(Dispatchers.IO) {
         val id = imdbId.trim()
-        if (!id.startsWith("tt")) return@withContext emptyList()
+        if (!id.startsWith("tt")) return@withContext TmdbMediaInfo()
 
         val key = "$id|$isSeries"
         val now = System.currentTimeMillis()
-        cache[key]?.let { if (now - it.at < ttlMs) return@withContext it.urls }
+        cache[key]?.let { if (now - it.at < ttlMs) return@withContext TmdbMediaInfo(it.adult, it.urls) }
 
         if (RemoteConfig.tmdbApiKey().isBlank()) {
             runCatching { RemoteConfig.awaitReady(1500) }
         }
         val apiKey = RemoteConfig.tmdbApiKey()
-        if (apiKey.isBlank()) return@withContext emptyList()
+        if (apiKey.isBlank()) return@withContext TmdbMediaInfo()
 
         val result = runCatching {
             val found = api.find(id, "imdb_id", apiKey)
-            val tmdbId = if (isSeries) {
-                found.tvResults.firstOrNull()?.id
-            } else {
-                found.movieResults.firstOrNull()?.id
-            }
-            if (tmdbId == null || tmdbId == 0) return@runCatching emptyList()
+            val item = if (isSeries) found.tvResults.firstOrNull() else found.movieResults.firstOrNull()
+            val tmdbId = item?.id
+            val adult = item?.adult == true
+            if (tmdbId == null || tmdbId == 0) return@runCatching TmdbMediaInfo(adult, emptyList())
 
             val images = if (isSeries) api.tvImages(tmdbId, apiKey) else api.movieImages(tmdbId, apiKey)
-            images.backdrops
+            val urls = images.backdrops
                 .asSequence()
                 .map { it.filePath }
                 .filter { it.isNotBlank() }
@@ -63,9 +73,10 @@ class TmdbRepository @Inject constructor(
                 .toList()
                 .asReversed()
                 .take(maxImages)
-        }.getOrDefault(emptyList())
+            TmdbMediaInfo(adult, urls)
+        }.getOrDefault(TmdbMediaInfo())
 
-        cache[key] = Entry(System.currentTimeMillis(), result)
+        cache[key] = Entry(System.currentTimeMillis(), result.urls, result.adult)
         result
     }
 

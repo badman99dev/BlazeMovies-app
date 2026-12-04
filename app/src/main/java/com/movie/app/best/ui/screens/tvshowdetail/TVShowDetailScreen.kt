@@ -589,7 +589,7 @@ private fun TVShowDetailContent(
 
         if (series.description.isNotEmpty()) {
             ExpandableDescription(text = series.description)
-            if (ModerationSettings.shouldBlurStoryline(context, series.contentModeration)) {
+            if (ModerationSettings.shouldShowMatureBadge(context, series.contentModeration, uiState.adultRating, uiState.pgSexualAboveMild, uiState.pgSexualMildOrLess)) {
                 StorylineWarningBadge(isSexual = true, modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp))
             }
         }
@@ -676,7 +676,14 @@ private fun TVShowDetailContent(
             MediaPiles(
                 screenshots = uiState.screenshots,
                 images = uiState.tmdbImages,
-                shouldBlur = ModerationSettings.shouldBlurScreenshots(context, series.contentModeration)
+                shouldBlur = ModerationSettings.shouldBlurMedia(
+                    context,
+                    series.contentModeration,
+                    uiState.tmdbAdult,
+                    uiState.adultRating,
+                    uiState.pgSexualAboveMild,
+                    uiState.pgSexualMildOrLess
+                )
             )
         }
 

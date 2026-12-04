@@ -461,7 +461,7 @@ private fun MovieDetailContent(
             // 4. Description
             if (movie.description.isNotEmpty()) {
                 ExpandableDescription(text = movie.description)
-                if (ModerationSettings.shouldBlurStoryline(context, movie.contentModeration)) {
+                if (ModerationSettings.shouldShowMatureBadge(context, movie.contentModeration, uiState.adultRating, uiState.pgSexualAboveMild, uiState.pgSexualMildOrLess)) {
                     StorylineWarningBadge(isSexual = true, modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp))
                 }
             }
@@ -496,7 +496,14 @@ private fun MovieDetailContent(
                 MediaPiles(
                     screenshots = uiState.screenshots,
                     images = uiState.tmdbImages,
-                    shouldBlur = ModerationSettings.shouldBlurScreenshots(context, movie.contentModeration)
+                    shouldBlur = ModerationSettings.shouldBlurMedia(
+                        context,
+                        movie.contentModeration,
+                        uiState.tmdbAdult,
+                        uiState.adultRating,
+                        uiState.pgSexualAboveMild,
+                        uiState.pgSexualMildOrLess
+                    )
                 )
             }
 
