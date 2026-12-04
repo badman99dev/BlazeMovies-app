@@ -50,6 +50,7 @@ class MovieApplication : Application(), Configuration.Provider, ImageLoaderFacto
 
         VideoQualitySettings.initCache(this)
         com.movie.app.best.data.settings.VisualSettings.initCache(this)
+        com.movie.app.best.data.settings.UnblurSettings.initCache(this)
 
         createNotificationChannel()
 

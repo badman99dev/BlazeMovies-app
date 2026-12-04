@@ -503,7 +503,8 @@ private fun MovieDetailContent(
                         uiState.adultRating,
                         uiState.pgSexualAboveMild,
                         uiState.pgSexualMildOrLess
-                    )
+                    ),
+                    unblurKey = "media:" + movie.imdbId.ifBlank { movie.slug }
                 )
             }
 

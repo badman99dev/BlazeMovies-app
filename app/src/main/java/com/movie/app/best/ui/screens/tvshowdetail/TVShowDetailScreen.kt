@@ -683,7 +683,8 @@ private fun TVShowDetailContent(
                     uiState.adultRating,
                     uiState.pgSexualAboveMild,
                     uiState.pgSexualMildOrLess
-                )
+                ),
+                unblurKey = "media:" + series.imdbId.ifBlank { series.slug }
             )
         }
 

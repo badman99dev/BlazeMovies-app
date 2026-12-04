@@ -109,6 +109,7 @@ fun SettingsScreen(
     onOpenUrl: (String, String) -> Unit = { _, _ -> },
     onOpenVisualSettings: () -> Unit = {},
     onOpenAiFeatures: () -> Unit = {},
+    onOpenSafetyOptions: () -> Unit = {},
     updateViewModel: UpdateViewModel = hiltViewModel()
 ) {
     var debugEnabled by remember { mutableStateOf(NetworkLogger.isEnabled()) }
@@ -120,8 +121,6 @@ fun SettingsScreen(
     val clipboardManager = LocalClipboardManager.current
     val context = LocalContext.current
 
-    var moderationEnabled by remember { mutableStateOf(ModerationSettings.isEnabled(context)) }
-    var moderationMode by remember { mutableStateOf(ModerationSettings.getMode(context)) }
     var videoQualityMode by remember { mutableStateOf(VideoQualitySettings.getMode(context)) }
 
     LaunchedEffect(debugEnabled) {
@@ -281,73 +280,6 @@ fun SettingsScreen(
             SettingsSectionHeader(title = "Streaming & Content")
 
             SettingsGroupCard {
-                // Content Moderation Filter Row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconBadge(
-                        icon = Icons.Default.Security,
-                        gradientColors = listOf(Color(0xFFE50914).copy(alpha = 0.3f), Color(0xFF8B0000).copy(alpha = 0.15f)),
-                        contentColor = Color(0xFFFF4D5E)
-                    )
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Content Moderation Filter",
-                            color = Color.White,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 15.sp
-                        )
-                        Text(
-                            text = if (!moderationEnabled) {
-                                "Off — Show all content uncensored"
-                            } else if (moderationMode == ModerationSettings.MODE_BLUR) {
-                                "Blur inappropriate scenes & posters"
-                            } else {
-                                "Hide sexual & inappropriate titles"
-                            },
-                            color = Color.White.copy(alpha = 0.55f),
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    MakkhanSwitch(
-                        checked = moderationEnabled,
-                        onCheckedChange = {
-                            moderationEnabled = it
-                            ModerationSettings.setEnabled(context, it)
-                        }
-                    )
-                }
-
-                // Moderation Sliding Segment
-                AnimatedVisibility(
-                    visible = moderationEnabled,
-                    enter = expandVertically() + fadeIn(),
-                    exit = shrinkVertically() + fadeOut()
-                ) {
-                    Column {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        SlidingSegmentedControl(
-                            items = listOf(
-                                "Blur (Recommended)" to ModerationSettings.MODE_BLUR,
-                                "Hide Completely" to ModerationSettings.MODE_HIDE
-                            ),
-                            selectedItem = moderationMode,
-                            onItemSelected = { mode ->
-                                moderationMode = mode
-                                ModerationSettings.setMode(context, mode)
-                            }
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-                HorizontalDivider(color = Color.White.copy(alpha = 0.05f))
-                Spacer(modifier = Modifier.height(14.dp))
-
                 // Video Quality Row
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -547,6 +479,25 @@ fun SettingsScreen(
                     title = "AI Features",
                     subtitle = "Translate parents guide & more with your own AI key",
                     onClick = onOpenAiFeatures
+                )
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // SECTION: CHILD SAFETY & FILTERS
+            SettingsSectionHeader(title = "Child Safety & Filters")
+
+            SettingsGroupCard {
+                SettingsClickableRow(
+                    icon = Icons.Default.Security,
+                    iconGradient = listOf(
+                        Color(0xFF22C55E).copy(alpha = 0.30f),
+                        Color(0xFF15803D).copy(alpha = 0.15f)
+                    ),
+                    iconTint = Color(0xFF4ADE80),
+                    title = "Customization Safety Options",
+                    subtitle = "Content moderation, blur & unblur controls",
+                    onClick = onOpenSafetyOptions
                 )
             }
 

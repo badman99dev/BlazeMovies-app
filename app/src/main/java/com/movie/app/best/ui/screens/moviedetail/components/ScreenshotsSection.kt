@@ -27,6 +27,7 @@ import com.movie.app.best.ui.components.ScreenshotViewer
 fun ScreenshotsSection(
     screenshots: List<String>,
     shouldBlur: Boolean = false,
+    unblurKey: String? = null,
     modifier: Modifier = Modifier
 ) {
     var viewerOpen by remember { mutableStateOf(false) }
@@ -37,6 +38,7 @@ fun ScreenshotsSection(
             screenshots = screenshots,
             initialIndex = viewerIndex,
             shouldBlur = shouldBlur,
+            unblurKey = unblurKey,
             onDismiss = { viewerOpen = false }
         )
     }
@@ -62,6 +64,8 @@ fun ScreenshotsSection(
                     Box {
                         BlurredContent(
                             shouldBlur = shouldBlur,
+                            unblurKey = unblurKey,
+                            inlineUnblur = true,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(max = 130.dp)

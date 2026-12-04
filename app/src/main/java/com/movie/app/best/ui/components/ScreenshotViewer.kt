@@ -52,6 +52,7 @@ fun ScreenshotViewer(
     screenshots: List<String>,
     initialIndex: Int = 0,
     shouldBlur: Boolean = false,
+    unblurKey: String? = null,
     onDismiss: () -> Unit
 ) {
     val pagerState = rememberPagerState(pageCount = { screenshots.size }, initialPage = initialPageCoerce(initialIndex, screenshots.size))
@@ -134,6 +135,8 @@ fun ScreenshotViewer(
                     ) {
                         BlurredContent(
                             shouldBlur = shouldBlur,
+                            unblurKey = unblurKey,
+                            inlineUnblur = true,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             AsyncImage(

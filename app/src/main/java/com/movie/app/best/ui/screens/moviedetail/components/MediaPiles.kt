@@ -35,8 +35,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
+import com.movie.app.best.data.settings.UnblurSettings
+import com.movie.app.best.data.settings.UnblurState
 import com.movie.app.best.ui.components.BlurOverlay
 import com.movie.app.best.ui.components.CardDeckViewer
+import com.movie.app.best.ui.components.InlineUnblurWrap
 
 private data class DeckTarget(val title: String, val items: List<String>)
 
@@ -50,42 +53,52 @@ fun MediaPiles(
     screenshots: List<String>,
     images: List<String>,
     shouldBlur: Boolean = false,
+    unblurKey: String? = null,
     modifier: Modifier = Modifier
 ) {
     if (screenshots.isEmpty() && images.isEmpty()) return
+
+    val blur = shouldBlur && !UnblurState.isRevealed(unblurKey)
 
     var target by remember { mutableStateOf<DeckTarget?>(null) }
     target?.let { t ->
         CardDeckViewer(
             title = t.title,
             items = t.items,
-            shouldBlur = shouldBlur,
+            shouldBlur = blur,
             onDismiss = { target = null }
         )
     }
 
     Column(modifier.fillMaxWidth()) {
         DetailSectionTitle(title = "Media")
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            MediaPile(
-                label = "Screenshots",
-                previews = screenshots,
-                shouldBlur = shouldBlur,
-                onClick = { if (screenshots.isNotEmpty()) target = DeckTarget("Screenshots", screenshots) },
-                modifier = Modifier.weight(1f)
-            )
-            MediaPile(
-                label = "Images",
-                previews = images,
-                shouldBlur = shouldBlur,
-                onClick = { if (images.isNotEmpty()) target = DeckTarget("Images", images) },
-                modifier = Modifier.weight(1f)
-            )
+        val rowContent: @Composable () -> Unit = {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                MediaPile(
+                    label = "Screenshots",
+                    previews = screenshots,
+                    shouldBlur = blur,
+                    onClick = { if (screenshots.isNotEmpty()) target = DeckTarget("Screenshots", screenshots) },
+                    modifier = Modifier.weight(1f)
+                )
+                MediaPile(
+                    label = "Images",
+                    previews = images,
+                    shouldBlur = blur,
+                    onClick = { if (images.isNotEmpty()) target = DeckTarget("Images", images) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        if (shouldBlur && unblurKey != null && UnblurSettings.cachedEnabled) {
+            InlineUnblurWrap(unblurKey = unblurKey, enabled = true) { rowContent() }
+        } else {
+            rowContent()
         }
         Spacer(Modifier.height(10.dp))
     }

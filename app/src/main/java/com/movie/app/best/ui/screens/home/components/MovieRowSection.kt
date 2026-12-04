@@ -2,9 +2,11 @@ package com.movie.app.best.ui.screens.home.components
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -32,6 +34,7 @@ import coil.compose.AsyncImage
 import com.movie.app.best.data.model.Movie
 import com.movie.app.best.data.settings.ModerationSettings
 import com.movie.app.best.ui.components.BlurredContent
+import com.movie.app.best.ui.components.MovieActionsState
 import com.movie.app.best.ui.theme.SuccessGreen
 import com.movie.app.best.ui.theme.AppRed
 
@@ -84,6 +87,7 @@ fun MovieRowSection(
 /**
  * Single poster card with quality badge + pressed animation.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MoviePosterCard(
     movie: Movie,
@@ -105,7 +109,12 @@ fun MoviePosterCard(
         modifier = Modifier
             .width(size.width)
             .scale(scale)
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .combinedClickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+                onLongClick = { MovieActionsState.show(movie) }
+            )
     ) {
         Box(
             modifier = Modifier
@@ -117,6 +126,7 @@ fun MoviePosterCard(
             // Poster image
             BlurredContent(
                 shouldBlur = ModerationSettings.effectiveShouldBlur(movie),
+                unblurKey = "poster:${movie.slug}",
                 modifier = Modifier.fillMaxSize()
             ) {
                 AsyncImage(

@@ -54,6 +54,8 @@ fun DetailHeroSection(
         // Backdrop / poster
         BlurredContent(
             shouldBlur = shouldBlur,
+            unblurKey = "poster:" + movie.imdbId.ifBlank { movie.slug },
+            inlineUnblur = true,
             modifier = Modifier.fillMaxSize()
         ) {
             AsyncImage(

@@ -6,7 +6,9 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -46,6 +48,7 @@ import coil.compose.SubcomposeAsyncImage
 import com.movie.app.best.data.model.Movie
 import com.movie.app.best.data.settings.ModerationSettings
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MovieCard(
     movie: Movie,
@@ -69,7 +72,12 @@ fun MovieCard(
         modifier = modifier
             .scale(scale)
             .clip(RoundedCornerShape(8.dp))
-            .clickable(interactionSource = interactionSource, indication = null) { onClick(movie.slug) }
+            .combinedClickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = { onClick(movie.slug) },
+                onLongClick = { MovieActionsState.show(movie) }
+            )
     ) {
         Box(
             modifier = Modifier
@@ -78,6 +86,7 @@ fun MovieCard(
         ) {
             BlurredContent(
                 shouldBlur = shouldBlur,
+                unblurKey = "poster:${movie.slug}",
                 modifier = Modifier.fillMaxSize()
             ) {
                 SubcomposeAsyncImage(

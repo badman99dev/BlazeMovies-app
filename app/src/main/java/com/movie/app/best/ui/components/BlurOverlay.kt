@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,23 +23,40 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Text
+import com.movie.app.best.data.settings.UnblurSettings
+import com.movie.app.best.data.settings.UnblurState
 
 @Composable
 fun BlurredContent(
     shouldBlur: Boolean,
     modifier: Modifier = Modifier,
     blurRadius: Int = 40,
+    unblurKey: String? = null,
+    inlineUnblur: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    if (!shouldBlur) {
+    val revealed = UnblurState.isRevealed(unblurKey)
+    val blurNow = shouldBlur && !revealed
+    if (!blurNow) {
         content()
         return
     }
-    Box(modifier = modifier) {
-        Box(modifier = Modifier.blur(blurRadius.dp)) {
-            content()
+    if (inlineUnblur && unblurKey != null && UnblurSettings.cachedEnabled) {
+        InlineUnblurWrap(unblurKey = unblurKey, enabled = true, modifier = modifier) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                Box(modifier = Modifier.blur(blurRadius.dp)) {
+                    content()
+                }
+                BlurBadge(modifier = Modifier.align(Alignment.Center))
+            }
         }
-        BlurBadge(modifier = Modifier.align(Alignment.Center))
+    } else {
+        Box(modifier = modifier) {
+            Box(modifier = Modifier.blur(blurRadius.dp)) {
+                content()
+            }
+            BlurBadge(modifier = Modifier.align(Alignment.Center))
+        }
     }
 }
 

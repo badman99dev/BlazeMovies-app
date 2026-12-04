@@ -96,6 +96,7 @@ import com.movie.app.best.data.debug.NetworkMonitor
 import com.movie.app.best.data.model.UpdateResponse
 import com.movie.app.best.ui.components.AppDrawerContent
 import com.movie.app.best.ui.components.DrawerLinkRouter
+import com.movie.app.best.ui.components.MovieActionSheetHost
 import android.widget.Toast
 import com.movie.app.best.ui.navigation.AppDeepLinkRouter
 import com.movie.app.best.ui.navigation.AppNavigation
@@ -535,6 +536,9 @@ fun MainContent(
                         onDeeplink = { uri -> runCatching { navController.navigate(Uri.parse(uri)) } }
                     )
                 }
+
+                // Long-press quick actions (unblur / save in my list) — global host.
+                MovieActionSheetHost()
             }
         }
     }
