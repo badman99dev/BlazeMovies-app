@@ -98,6 +98,7 @@ fun CardDeckViewer(
     items: List<String>,
     shouldBlur: Boolean = false,
     unblurKey: String? = null,
+    blurCandidate: Boolean = false,
     onDismiss: () -> Unit
 ) {
     if (items.isEmpty()) return
@@ -109,7 +110,7 @@ fun CardDeckViewer(
             dismissOnClickOutside = false
         )
     ) {
-        DeckOverlay(title = title, items = items, shouldBlur = shouldBlur, unblurKey = unblurKey, onDismiss = onDismiss)
+        DeckOverlay(title = title, items = items, shouldBlur = shouldBlur, unblurKey = unblurKey, blurCandidate = blurCandidate, onDismiss = onDismiss)
     }
 }
 
@@ -119,6 +120,7 @@ private fun DeckOverlay(
     items: List<String>,
     shouldBlur: Boolean,
     unblurKey: String?,
+    blurCandidate: Boolean,
     onDismiss: () -> Unit
 ) {
     val total = items.size
@@ -195,6 +197,7 @@ private fun DeckOverlay(
                             stepPx = stepPx,
                             shouldBlur = shouldBlur,
                             unblurKey = unblurKey,
+                            blurCandidate = blurCandidate,
                             canThrow = start < total - 1,
                             onThrown = { start += 1 }
                         )
@@ -228,6 +231,7 @@ private fun DeckCardSlot(
     stepPx: Float,
     shouldBlur: Boolean,
     unblurKey: String?,
+    blurCandidate: Boolean,
     canThrow: Boolean,
     onThrown: () -> Unit
 ) {
@@ -402,7 +406,7 @@ private fun DeckCardSlot(
                 )
             }
         }
-        if (isFront && unblurKey != null && UnblurSettings.cachedEnabled) {
+        if (isFront && blurCandidate && unblurKey != null && UnblurSettings.cachedEnabled) {
             InlineUnblurWrap(
                 unblurKey = unblurKey,
                 enabled = true,

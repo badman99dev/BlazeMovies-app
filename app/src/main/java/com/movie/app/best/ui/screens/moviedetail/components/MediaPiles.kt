@@ -65,6 +65,7 @@ fun MediaPiles(
             items = t.items,
             shouldBlur = blur,
             unblurKey = unblurKey,
+            blurCandidate = shouldBlur,
             onDismiss = { target = null }
         )
     }

@@ -95,53 +95,13 @@ fun DownloadBottomSheetContent(
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        // Soft shadow band above the sheet surface (fades upward, no hard cut)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(22.dp)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Black.copy(alpha = 0f),
-                            Color.Black.copy(alpha = 0.10f),
-                            Color.Black.copy(alpha = 0.35f)
-                        )
-                    )
-                )
-        )
-
-        // Sheet surface
+        // Sheet surface — AMOLED black to match the report / action sheets.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(Color(0xFF1C1C20), Color(0xFF0C0C0E))
-                    )
-                )
+                .background(Color(0xFF000000))
         ) {
-            // Inner top shadow — continues the outer fade seamlessly
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(20.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(Color.Black.copy(alpha = 0.30f), Color.Transparent)
-                        )
-                    )
-            )
-            // Rim highlight on top edge
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 0.dp)
-                    .height(1.dp)
-                    .background(Color.White.copy(alpha = 0.07f))
-            )
-
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -151,10 +111,10 @@ fun DownloadBottomSheetContent(
                     modifier = Modifier
                         .align(Alignment.CenterHorizontally)
                         .padding(top = 10.dp, bottom = 14.dp)
-                        .width(40.dp)
+                        .width(38.dp)
                         .height(4.dp)
                         .clip(RoundedCornerShape(2.dp))
-                        .background(Color.White.copy(alpha = 0.3f))
+                        .background(Color(0xFF3A3A42))
                 )
 
                 Row(
@@ -296,8 +256,8 @@ fun DownloadBottomSheetContent(
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(52.dp)
-                                        .clip(RoundedCornerShape(26.dp))
-                                        .border(1.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(26.dp))
+                                        .clip(RoundedCornerShape(15.dp))
+                                        .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(15.dp))
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = null,
@@ -307,9 +267,9 @@ fun DownloadBottomSheetContent(
                                 ) {
                                     Text(
                                         text = "Cancel",
-                                        color = Color.White,
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.SemiBold
+                                        color = Color.White.copy(alpha = 0.72f),
+                                        fontSize = 14.5.sp,
+                                        fontWeight = FontWeight.Medium
                                     )
                                 }
 
@@ -322,35 +282,27 @@ fun DownloadBottomSheetContent(
                                 Box(
                                     modifier = Modifier
                                         .weight(1.5f)
-                                        .height(56.dp)
+                                        .height(52.dp)
                                         .graphicsLayer {
                                             scaleX = pressScale
                                             scaleY = pressScale
-                                            translationY = if (pressed) 3.dp.toPx() else 0f
-                                            shadowElevation = if (pressed) 4.dp.toPx() else 14.dp.toPx()
-                                            shape = RoundedCornerShape(28.dp)
+                                            translationY = if (pressed) 1.dp.toPx() else 0f
+                                            shadowElevation = 0f
+                                            shape = RoundedCornerShape(15.dp)
                                             clip = false
                                         }
-                                        .clip(RoundedCornerShape(28.dp))
+                                        .clip(RoundedCornerShape(15.dp))
                                         .background(
                                             Brush.verticalGradient(
-                                                colors = listOf(
-                                                    Color(0xFFFF7B72),
-                                                    Color(0xFFE5484D),
-                                                    Color(0xFFB3121B)
-                                                )
+                                                colors = if (downloadEnabled) {
+                                                    listOf(Color(0xFFF00A15), Color(0xFFC20812))
+                                                } else {
+                                                    listOf(
+                                                        Color(0xFFE50914).copy(alpha = 0.30f),
+                                                        Color(0xFFE50914).copy(alpha = 0.30f)
+                                                    )
+                                                }
                                             )
-                                        )
-                                        .border(
-                                            width = 1.dp,
-                                            brush = Brush.verticalGradient(
-                                                colors = listOf(
-                                                    Color.White.copy(alpha = 0.45f),
-                                                    Color.Transparent,
-                                                    Color.Black.copy(alpha = 0.40f)
-                                                )
-                                            ),
-                                            shape = RoundedCornerShape(28.dp)
                                         )
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
@@ -361,20 +313,6 @@ fun DownloadBottomSheetContent(
                                             selectedLink?.let { onStartDownload(it.linkUrl, it.id) }
                                         }
                                 ) {
-                                    // Glossy puff highlight (top-center)
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(26.dp)
-                                            .background(
-                                                Brush.verticalGradient(
-                                                    colors = listOf(
-                                                        Color.White.copy(alpha = 0.30f),
-                                                        Color.Transparent
-                                                    )
-                                                )
-                                            )
-                                    )
                                     Row(
                                         modifier = Modifier.align(Alignment.Center),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -503,14 +441,7 @@ private fun DownloadStatusPopup(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(
-                            accentColor.copy(alpha = 0.15f),
-                            accentColor.copy(alpha = 0.08f)
-                        )
-                    )
-                )
+                .background(Color(0xFF15151A))
                 .border(
                     width = 1.dp,
                     brush = Brush.linearGradient(
@@ -616,25 +547,12 @@ private fun DownloadStatusPopup(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(
-                                accentColor.copy(alpha = 0.2f),
-                                accentColor.copy(alpha = 0.12f)
-                            )
-                        )
-                    )
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(accentColor.copy(alpha = 0.14f))
                     .border(
                         width = 1.dp,
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                accentColor.copy(alpha = 0.5f),
-                                accentColor.copy(alpha = 0.2f),
-                                accentColor.copy(alpha = 0.5f)
-                            )
-                        ),
-                        shape = RoundedCornerShape(24.dp)
+                        color = accentColor.copy(alpha = 0.40f),
+                        shape = RoundedCornerShape(15.dp)
                     )
                     .clickable { onGoToDownloads() },
                 contentAlignment = Alignment.Center
