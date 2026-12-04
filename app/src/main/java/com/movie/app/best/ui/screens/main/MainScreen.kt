@@ -538,7 +538,11 @@ fun MainContent(
                 }
 
                 // Long-press quick actions (unblur / save in my list) — global host.
-                MovieActionSheetHost()
+                MovieActionSheetHost(
+                    onLoginClick = {
+                        navController.navigate(Screen.Login.route) { launchSingleTop = true }
+                    }
+                )
             }
         }
     }

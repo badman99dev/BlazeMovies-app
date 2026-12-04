@@ -276,6 +276,7 @@ class LibraryViewModel @Inject constructor(
             } else {
                 repository.removeFromPlaylist("liked", slug)
             }
+            MyListRefreshState.markStale()
         }
     }
 
@@ -288,6 +289,7 @@ class LibraryViewModel @Inject constructor(
             } else {
                 repository.clearPlaylist("liked")
             }
+            MyListRefreshState.markStale()
         }
     }
 
@@ -302,6 +304,7 @@ class LibraryViewModel @Inject constructor(
             } else {
                 repository.removeFromPlaylist("watch_later", slug)
             }
+            MyListRefreshState.markStale()
         }
     }
 
@@ -314,6 +317,7 @@ class LibraryViewModel @Inject constructor(
             } else {
                 repository.clearPlaylist("watch_later")
             }
+            MyListRefreshState.markStale()
         }
     }
 

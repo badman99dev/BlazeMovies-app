@@ -56,12 +56,23 @@ object MovieActionsState {
     var current by mutableStateOf<Movie?>(null)
         private set
 
+    var loginPrompt by mutableStateOf(false)
+        private set
+
     fun show(movie: Movie) {
         current = movie
     }
 
     fun dismiss() {
         current = null
+    }
+
+    fun promptLogin() {
+        loginPrompt = true
+    }
+
+    fun hideLogin() {
+        loginPrompt = false
     }
 }
 
@@ -75,10 +86,22 @@ class MovieActionsViewModel @Inject constructor(
 
     private var slug: String? = null
 
+    init {
+        viewModelScope.launch {
+            MyListRefreshState.isMyListRefreshed.collect { refreshed ->
+                if (!refreshed) {
+                    slug?.let { s ->
+                        bookmarked = runCatching { firebaseRepository.isBookmarked(s) }.getOrDefault(false)
+                    }
+                }
+            }
+        }
+    }
+
+    fun isLoggedIn(): Boolean = firebaseRepository.isLoggedIn()
+
     fun sync(slug: String) {
-        if (this.slug == slug) return
         this.slug = slug
-        bookmarked = false
         viewModelScope.launch {
             bookmarked = runCatching { firebaseRepository.isBookmarked(slug) }.getOrDefault(false)
         }
@@ -111,7 +134,20 @@ class MovieActionsViewModel @Inject constructor(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MovieActionSheetHost(viewModel: MovieActionsViewModel = hiltViewModel()) {
+fun MovieActionSheetHost(
+    onLoginClick: () -> Unit = {},
+    viewModel: MovieActionsViewModel = hiltViewModel()
+) {
+    if (MovieActionsState.loginPrompt) {
+        LoginRequiredDialog(
+            onLoginClick = {
+                MovieActionsState.hideLogin()
+                onLoginClick()
+            },
+            onDismiss = { MovieActionsState.hideLogin() }
+        )
+    }
+
     val movie = MovieActionsState.current ?: return
 
     val key = "poster:${movie.slug}"
@@ -178,8 +214,13 @@ fun MovieActionSheetHost(viewModel: MovieActionsViewModel = hiltViewModel()) {
                 icon = if (viewModel.bookmarked) Icons.Default.BookmarkAdded else Icons.Default.BookmarkAdd,
                 label = if (viewModel.bookmarked) "Remove from my list" else "Save in my list"
             ) {
-                viewModel.toggleBookmark(movie)
-                MovieActionsState.dismiss()
+                if (!viewModel.isLoggedIn()) {
+                    MovieActionsState.promptLogin()
+                    MovieActionsState.dismiss()
+                } else {
+                    viewModel.toggleBookmark(movie)
+                    MovieActionsState.dismiss()
+                }
             }
         }
     }
