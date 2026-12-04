@@ -35,11 +35,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
-import com.movie.app.best.data.settings.UnblurSettings
 import com.movie.app.best.data.settings.UnblurState
 import com.movie.app.best.ui.components.BlurOverlay
 import com.movie.app.best.ui.components.CardDeckViewer
-import com.movie.app.best.ui.components.InlineUnblurWrap
 
 private data class DeckTarget(val title: String, val items: List<String>)
 
@@ -66,39 +64,33 @@ fun MediaPiles(
             title = t.title,
             items = t.items,
             shouldBlur = blur,
+            unblurKey = unblurKey,
             onDismiss = { target = null }
         )
     }
 
     Column(modifier.fillMaxWidth()) {
         DetailSectionTitle(title = "Media")
-        val rowContent: @Composable () -> Unit = {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                MediaPile(
-                    label = "Screenshots",
-                    previews = screenshots,
-                    shouldBlur = blur,
-                    onClick = { if (screenshots.isNotEmpty()) target = DeckTarget("Screenshots", screenshots) },
-                    modifier = Modifier.weight(1f)
-                )
-                MediaPile(
-                    label = "Images",
-                    previews = images,
-                    shouldBlur = blur,
-                    onClick = { if (images.isNotEmpty()) target = DeckTarget("Images", images) },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-        if (shouldBlur && unblurKey != null && UnblurSettings.cachedEnabled) {
-            InlineUnblurWrap(unblurKey = unblurKey, enabled = true) { rowContent() }
-        } else {
-            rowContent()
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            MediaPile(
+                label = "Screenshots",
+                previews = screenshots,
+                shouldBlur = blur,
+                onClick = { if (screenshots.isNotEmpty()) target = DeckTarget("Screenshots", screenshots) },
+                modifier = Modifier.weight(1f)
+            )
+            MediaPile(
+                label = "Images",
+                previews = images,
+                shouldBlur = blur,
+                onClick = { if (images.isNotEmpty()) target = DeckTarget("Images", images) },
+                modifier = Modifier.weight(1f)
+            )
         }
         Spacer(Modifier.height(10.dp))
     }

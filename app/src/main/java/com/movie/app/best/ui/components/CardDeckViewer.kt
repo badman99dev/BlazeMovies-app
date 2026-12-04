@@ -65,6 +65,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import coil.size.Size
 import coil.transform.Transformation
+import com.movie.app.best.data.settings.UnblurSettings
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -96,6 +97,7 @@ fun CardDeckViewer(
     title: String,
     items: List<String>,
     shouldBlur: Boolean = false,
+    unblurKey: String? = null,
     onDismiss: () -> Unit
 ) {
     if (items.isEmpty()) return
@@ -107,7 +109,7 @@ fun CardDeckViewer(
             dismissOnClickOutside = false
         )
     ) {
-        DeckOverlay(title = title, items = items, shouldBlur = shouldBlur, onDismiss = onDismiss)
+        DeckOverlay(title = title, items = items, shouldBlur = shouldBlur, unblurKey = unblurKey, onDismiss = onDismiss)
     }
 }
 
@@ -116,6 +118,7 @@ private fun DeckOverlay(
     title: String,
     items: List<String>,
     shouldBlur: Boolean,
+    unblurKey: String?,
     onDismiss: () -> Unit
 ) {
     val total = items.size
@@ -191,6 +194,7 @@ private fun DeckOverlay(
                             shotH = shotH,
                             stepPx = stepPx,
                             shouldBlur = shouldBlur,
+                            unblurKey = unblurKey,
                             canThrow = start < total - 1,
                             onThrown = { start += 1 }
                         )
@@ -223,6 +227,7 @@ private fun DeckCardSlot(
     shotH: Dp,
     stepPx: Float,
     shouldBlur: Boolean,
+    unblurKey: String?,
     canThrow: Boolean,
     onThrown: () -> Unit
 ) {
@@ -361,39 +366,53 @@ private fun DeckCardSlot(
             .then(frontGesture),
         contentAlignment = Alignment.Center
     ) {
-        Box(
-            Modifier
-                .width(cardW)
-                .height(cardH)
-                .graphicsLayer {
-                    if (isFront && zoomScale > 1.02f) {
-                        translationX = zoomTx
-                        translationY = zoomTy
-                        scaleX = zoomScale
-                        scaleY = zoomScale
-                    } else {
-                        translationX = -animatedP * stepPx + (if (isFront) offsetX else 0f)
-                        translationY = if (isFront) offsetY else 0f
-                        rotationZ = if (isFront) (offsetX * 0.035f).coerceIn(-9f, 9f) else 0f
-                        scaleX = baseScale
-                        scaleY = baseScale
-                        alpha = if (isFront) {
-                            val d = hypot(offsetX, offsetY)
-                            1f - (d / 640f).coerceAtMost(0.6f)
+        val cardContent: @Composable () -> Unit = {
+            Box(
+                Modifier
+                    .width(cardW)
+                    .height(cardH)
+                    .graphicsLayer {
+                        if (isFront && zoomScale > 1.02f) {
+                            translationX = zoomTx
+                            translationY = zoomTy
+                            scaleX = zoomScale
+                            scaleY = zoomScale
                         } else {
-                            (1f - animatedP * 0.11f).coerceAtLeast(0.4f)
+                            translationX = -animatedP * stepPx + (if (isFront) offsetX else 0f)
+                            translationY = if (isFront) offsetY else 0f
+                            rotationZ = if (isFront) (offsetX * 0.035f).coerceIn(-9f, 9f) else 0f
+                            scaleX = baseScale
+                            scaleY = baseScale
+                            alpha = if (isFront) {
+                                val d = hypot(offsetX, offsetY)
+                                1f - (d / 640f).coerceAtMost(0.6f)
+                            } else {
+                                (1f - animatedP * 0.11f).coerceAtLeast(0.4f)
+                            }
                         }
                     }
-                }
-        ) {
-            MediaCardContent(
-                url = url,
-                displayIndex = displayIndex,
-                total = total,
-                shouldBlur = shouldBlur,
-                shotH = shotH,
-                modifier = Modifier.fillMaxSize()
-            )
+            ) {
+                MediaCardContent(
+                    url = url,
+                    displayIndex = displayIndex,
+                    total = total,
+                    shouldBlur = shouldBlur,
+                    shotH = shotH,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+        if (isFront && unblurKey != null && UnblurSettings.cachedEnabled) {
+            InlineUnblurWrap(
+                unblurKey = unblurKey,
+                enabled = true,
+                unblurLabel = "Unblur all",
+                blurLabel = "Blur all"
+            ) {
+                cardContent()
+            }
+        } else {
+            cardContent()
         }
     }
 }

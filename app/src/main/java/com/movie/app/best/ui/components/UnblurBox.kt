@@ -48,6 +48,8 @@ fun InlineUnblurWrap(
     unblurKey: String,
     enabled: Boolean,
     modifier: Modifier = Modifier,
+    unblurLabel: String = "Unblur",
+    blurLabel: String = "Blur",
     content: @Composable () -> Unit
 ) {
     var showPill by remember { mutableStateOf(false) }
@@ -83,7 +85,7 @@ fun InlineUnblurWrap(
             ) {
                 UnblurPill(
                     icon = if (revealed) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                    label = if (revealed) "Blur" else "Unblur",
+                    label = if (revealed) blurLabel else unblurLabel,
                     onClick = {
                         showPill = false
                         if (revealed) UnblurState.hide(unblurKey) else UnblurState.reveal(unblurKey)
