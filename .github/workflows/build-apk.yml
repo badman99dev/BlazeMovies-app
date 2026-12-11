@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       build_mode:
-        description: 'Build mode: test (no release), minor (patch bump + release), major (major bump + release)'
+        description: 'Build mode: test (no release), minor (minor bump + release), major (major bump + release)'
         type: choice
         options:
           - test
@@ -187,7 +187,7 @@ jobs:
           if [ "$MODE" = "major" ]; then
             NEW_VERSION="$((MAJOR + 1)).0.0"
           else
-            NEW_VERSION="$MAJOR.$MINOR.$((PATCH + 1))"
+            NEW_VERSION="$MAJOR.$((MINOR + 1)).0"
           fi
 
           NEW_CODE=$((CUR_CODE + 1))
