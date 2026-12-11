@@ -29,6 +29,8 @@ import com.movie.app.best.ui.util.CollapsibleBarsState
 import com.movie.app.best.ui.util.LocalCollapsibleBarsState
 import com.movie.app.best.ui.util.rememberCollapsibleBarsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -36,6 +38,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -75,6 +78,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -98,6 +103,7 @@ import com.movie.app.best.ui.components.AppDrawerContent
 import com.movie.app.best.ui.components.DrawerLinkRouter
 import com.movie.app.best.ui.components.MovieActionSheetHost
 import com.movie.app.best.ui.components.MovieReportHost
+import com.movie.app.best.ui.components.WhatsNewContent
 import android.widget.Toast
 import com.movie.app.best.ui.navigation.AppDeepLinkRouter
 import com.movie.app.best.ui.navigation.AppNavigation
@@ -727,73 +733,75 @@ private fun ForceUpdateScreen(
         }
         else -> {
             Box(
-                modifier = Modifier.fillMaxSize().background(Color(0xFF0A0A0A)),
-                contentAlignment = Alignment.Center
+                modifier = Modifier.fillMaxSize().background(Color(0xFF0A0A0A))
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(horizontal = 32.dp)
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 32.dp)
                 ) {
-                    Box(
+                    // Scrollable body — the Update button below stays pinned.
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
-                            .size(80.dp)
-                            .background(Color(0xFF1A0A0A), androidx.compose.foundation.shape.CircleShape),
-                        contentAlignment = Alignment.Center
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.SystemUpdate,
-                            contentDescription = null,
-                            tint = Color(0xFFE50914),
-                            modifier = Modifier.size(40.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(20.dp))
-                    Text(
-                        "Update Required",
-                        color = Color.White,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        data.forceUpdateMessage.ifBlank { "This version is no longer supported. Please update to continue." },
-                        color = Color.White.copy(alpha = 0.5f),
-                        fontSize = 14.sp,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        "v${data.version}${if (data.abi.isBlank()) "" else " · ${data.abi}"}  ${data.downloadSizeMb} MB",
-                        color = Color(0xFFE50914),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                    if (data.whatsNew.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Card(
-                            shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-                            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF111111)),
-                            modifier = Modifier.fillMaxWidth()
+                        Spacer(modifier = Modifier.height(28.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(80.dp)
+                                .background(Color(0xFF1A0A0A), androidx.compose.foundation.shape.CircleShape),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Text("What's New", color = Color(0xFFE50914), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                Spacer(modifier = Modifier.height(8.dp))
-                                val lines = data.whatsNew.lines()
-                                    .map { it.removePrefix("## ").removePrefix("# ").trim() }
-                                    .filter { it.isNotBlank() && !it.startsWith("What's New") }
-                                lines.forEach { line ->
-                                    val clean = line.removePrefix("- ").trim()
-                                    if (clean.isNotBlank()) {
-                                        androidx.compose.foundation.layout.Row(modifier = Modifier.padding(vertical = 2.dp)) {
-                                            Text("  ", color = Color(0xFFE50914), fontSize = 12.sp)
-                                            Text(clean, color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
-                                        }
-                                    }
+                            Icon(
+                                imageVector = Icons.Default.SystemUpdate,
+                                contentDescription = null,
+                                tint = Color(0xFFE50914),
+                                modifier = Modifier.size(40.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(20.dp))
+                        Text(
+                            "Update Required",
+                            color = Color.White,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            data.forceUpdateMessage.ifBlank { "This version is no longer supported. Please update to continue." },
+                            color = Color.White.copy(alpha = 0.5f),
+                            fontSize = 14.sp,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            "v${data.version}${if (data.abi.isBlank()) "" else " · ${data.abi}"}  ${data.downloadSizeMb} MB",
+                            color = Color(0xFFE50914),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        if (data.whatsNew.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Card(
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                                colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF111111)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    Text("What's New", color = Color(0xFFE50914), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    WhatsNewContent(
+                                        data.whatsNew,
+                                        fontSize = 12.5.sp,
+                                        itemColor = Color.White.copy(alpha = 0.6f)
+                                    )
                                 }
                             }
                         }
+                        Spacer(modifier = Modifier.height(20.dp))
                     }
-                    Spacer(modifier = Modifier.height(24.dp))
                     androidx.compose.material3.Button(
                         onClick = { updateViewModel.startDownload(context, data.downloadUrl) },
                         colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFFE50914)),
@@ -804,6 +812,7 @@ private fun ForceUpdateScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Update Now", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     }
+                    Spacer(modifier = Modifier.height(18.dp))
                 }
             }
         }
@@ -818,71 +827,90 @@ private fun NormalUpdateDialog(
 ) {
     Dialog(onDismissRequest = onDismiss) {
         Card(
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF121212))
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF0E0E0E)),
+            border = BorderStroke(1.dp, Color(0xFFE50914).copy(alpha = 0.24f)),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
+            Column(modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp)) {
+                // ── Hero header (banner) ──
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Brush.linearGradient(listOf(Color(0xFFE50914), Color(0xFF6E0000))))
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.SystemUpdate,
-                        contentDescription = null,
-                        tint = Color(0xFFE50914),
-                        modifier = Modifier.size(28.dp)
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
-                        Text("Update Available", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                        Text(
-                            "v${data.version}${if (data.abi.isBlank()) "" else " · ${data.abi}"} · ${data.downloadSizeMb} MB",
-                            color = Color.White.copy(alpha = 0.5f),
-                            fontSize = 13.sp
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                if (data.whatsNew.isNotBlank()) {
-                    Text(
-                        "What's New",
-                        color = Color(0xFFE50914),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    val lines = data.whatsNew.lines()
-                        .map { it.removePrefix("## ").removePrefix("# ").trim() }
-                        .filter { it.isNotBlank() && !it.startsWith("What's New") }
-                    lines.forEach { line ->
-                        val clean = line.removePrefix("- ").trim()
-                        if (clean.isNotBlank()) {
-                            Row(modifier = Modifier.padding(vertical = 3.dp, horizontal = 4.dp)) {
-                                Text("▸ ", color = Color(0xFFE50914), fontSize = 13.sp)
-                                Text(clean, color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
-                            }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 20.dp, end = 56.dp, top = 20.dp, bottom = 18.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(15.dp))
+                                .background(Color.White.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.SystemUpdate,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(13.dp))
+                        Column {
+                            Text("Update Available", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.5.sp)
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(
+                                "v${data.version}${if (data.abi.isBlank()) "" else "  ·  ${data.abi}"}  ·  ${data.downloadSizeMb} MB",
+                                color = Color.White.copy(alpha = 0.85f),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                     }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 16.dp, end = 16.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color.White)
+                            .padding(horizontal = 9.dp, vertical = 3.dp)
+                    ) {
+                        Text("NEW", color = Color(0xFFE50914), fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                    }
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                // ── Scrollable changelog (never pushes the buttons) ──
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 8.dp)
+                ) {
+                    if (data.whatsNew.isNotBlank()) {
+                        WhatsNewContent(data.whatsNew)
+                    }
+                }
 
+                // ── Pinned footer ──
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 17.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     TextButton(onClick = onDismiss) {
-                        Text("Later", color = Color.White.copy(alpha = 0.5f))
+                        Text("Later", color = Color.White.copy(alpha = 0.6f))
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
                         onClick = onUpdate,
+                        shape = RoundedCornerShape(11.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE50914))
                     ) {
                         Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)

@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -94,6 +95,7 @@ import com.movie.app.best.data.config.RemoteConfig
 import com.movie.app.best.data.debug.NetworkLogger
 import com.movie.app.best.data.settings.ModerationSettings
 import com.movie.app.best.data.settings.VideoQualitySettings
+import com.movie.app.best.ui.components.WhatsNewContent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -1119,93 +1121,84 @@ private fun UpdateAvailableDialog(
 ) {
     Dialog(onDismissRequest = onDismiss) {
         Card(
-            shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF121212)),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE50914).copy(alpha = 0.35f))
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF0E0E0E)),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE50914).copy(alpha = 0.24f))
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(22.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
+            Column(modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp)) {
+                // ── Hero header (banner) ──
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Brush.linearGradient(listOf(Color(0xFFE50914), Color(0xFF6E0000))))
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(46.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Brush.linearGradient(listOf(Color(0xFFE50914), Color(0xFF8B0000)))),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.SystemUpdate,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(26.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column {
-                        Text(
-                            text = "New Update Available!",
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "v${data.version}${if (data.abi.isBlank()) "" else " • ${data.abi}"} • ${data.downloadSizeMb} MB",
-                            color = Color(0xFFFF5252),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(18.dp))
-
-                if (data.whatsNew.isNotBlank()) {
-                    Box(
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFF080808))
-                            .border(1.dp, Color(0xFF1E1E1E), RoundedCornerShape(12.dp))
-                            .padding(14.dp)
+                            .padding(start = 20.dp, end = 56.dp, top = 20.dp, bottom = 18.dp)
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color.White.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.SystemUpdate,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(14.dp))
                         Column {
                             Text(
-                                "What's New in this Build:",
+                                text = "New Update Available",
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
+                                fontSize = 17.sp
                             )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            val lines = data.whatsNew.lines()
-                                .map { it.removePrefix("## ").removePrefix("# ").trim() }
-                                .filter { it.isNotBlank() && !it.startsWith("What's New") }
-                            lines.forEach { line ->
-                                val cleanLine = line.removePrefix("- ").trim()
-                                if (cleanLine.isNotBlank()) {
-                                    Row(
-                                        modifier = Modifier.padding(vertical = 3.dp),
-                                        verticalAlignment = Alignment.Top
-                                    ) {
-                                        Text("▸ ", color = Color(0xFFE50914), fontSize = 13.sp)
-                                        Text(cleanLine, color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp)
-                                    }
-                                }
-                            }
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(
+                                text = "v${data.version}${if (data.abi.isBlank()) "" else "  ·  ${data.abi}"}  ·  ${data.downloadSizeMb} MB",
+                                color = Color.White.copy(alpha = 0.85f),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 16.dp, end = 16.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color.White)
+                            .padding(horizontal = 9.dp, vertical = 3.dp)
+                    ) {
+                        Text("NEW", color = Color(0xFFE50914), fontWeight = FontWeight.Bold, fontSize = 10.sp)
                     }
                 }
 
-                Spacer(modifier = Modifier.height(22.dp))
+                // ── Scrollable changelog (never pushes the buttons) ──
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 8.dp)
+                ) {
+                    if (data.whatsNew.isNotBlank()) {
+                        WhatsNewContent(data.whatsNew)
+                    }
+                }
 
+                // ── Pinned footer ──
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 17.dp),
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1215,7 +1208,7 @@ private fun UpdateAvailableDialog(
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
                         onClick = onUpdate,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(11.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE50914))
                     ) {
                         Icon(
