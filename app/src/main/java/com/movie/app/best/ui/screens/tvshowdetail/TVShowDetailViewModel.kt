@@ -280,7 +280,7 @@ class TVShowDetailViewModel @Inject constructor(
                             com.movie.app.best.data.debug.NetworkLogger.logAction("DOWNLOAD_START_ERR", e.message ?: "unknown")
                             -1
                         }
-                        if (ketchId <= 0) {
+                        if (ketchId == -1) {
                             _uiState.update {
                                 it.copy(
                                     downloadPhase = DownloadPhase.FAILED,

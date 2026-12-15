@@ -363,7 +363,7 @@ class DownloadsViewModel @Inject constructor(
             repository.rescanDownloads()
 
             val allMeta = repository.getAllMetadata()
-            allMeta.filter { it.isZip && it.extractPath == null && it.ketchId >= 0 }.forEach { meta ->
+            allMeta.filter { it.isZip && it.extractPath == null && it.ketchId != -1 }.forEach { meta ->
                 val metaKey = meta.slug + (meta.episodeLabel ?: "")
                 try {
                     repository.postProcessDownload(meta.ketchId, metaKey).collect { }
@@ -379,7 +379,7 @@ class DownloadsViewModel @Inject constructor(
 
     fun deleteUnifiedItem(item: UnifiedDownloadItem) {
         viewModelScope.launch {
-            if (item.ketchId >= 0 && item.phase != UnifiedDownloadPhase.COMPLETE) {
+            if (item.ketchId != -1 && item.phase != UnifiedDownloadPhase.COMPLETE) {
                 repository.cancelDownload(item.ketchId)
                 repository.deleteDownload(item.ketchId)
             }
@@ -420,7 +420,7 @@ class DownloadsViewModel @Inject constructor(
                             // travels back through the flow's emit and kills the app.
                             try {
                                 val id = repository.startDownload(first.jackpot, first.fileName, title)
-                                if (id > 0) {
+                                if (id != -1) {
                                     _uiState.update { it.copy(isResolving = false, resolveSuccess = true) }
                                 } else {
                                     _uiState.update {
