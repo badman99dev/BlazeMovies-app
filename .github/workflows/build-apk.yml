@@ -6,10 +6,11 @@ on:
   workflow_dispatch:
     inputs:
       build_mode:
-        description: 'Build mode: test (no release), minor (minor bump + release), major (major bump + release)'
+        description: 'Build mode: test (no release), patch (patch bump + release), minor (minor bump + release), major (major bump + release)'
         type: choice
         options:
           - test
+          - patch
           - minor
           - major
         default: test
@@ -175,7 +176,7 @@ jobs:
       # ──────────────────────────────────────────────
 
       - name: Calculate new version (minor/major)
-        if: ${{ github.event.inputs.build_mode == 'minor' || github.event.inputs.build_mode == 'major' }}
+        if: ${{ github.event.inputs.build_mode == 'minor' || github.event.inputs.build_mode == 'major' || github.event.inputs.build_mode == 'patch' }}
         id: new_version
         run: |
           CUR_VERSION="${{ steps.fetch_version.outputs.cur_version }}"
@@ -186,8 +187,10 @@ jobs:
 
           if [ "$MODE" = "major" ]; then
             NEW_VERSION="$((MAJOR + 1)).0.0"
-          else
+          elif [ "$MODE" = "minor" ]; then
             NEW_VERSION="$MAJOR.$((MINOR + 1)).0"
+          else
+            NEW_VERSION="$MAJOR.$MINOR.$((PATCH + 1))"
           fi
 
           NEW_CODE=$((CUR_CODE + 1))
@@ -197,7 +200,7 @@ jobs:
           echo "New: version=$NEW_VERSION code=$NEW_CODE (mode=$MODE, was $CUR_VERSION/$CUR_CODE)"
 
       - name: Patch build.gradle.kts with new version
-        if: ${{ github.event.inputs.build_mode == 'minor' || github.event.inputs.build_mode == 'major' }}
+        if: ${{ github.event.inputs.build_mode == 'minor' || github.event.inputs.build_mode == 'major' || github.event.inputs.build_mode == 'patch' }}
         run: |
           NEW_VERSION="${{ steps.new_version.outputs.new_version }}"
           NEW_CODE="${{ steps.new_version.outputs.new_code }}"
@@ -209,7 +212,7 @@ jobs:
           grep -E "versionCode|versionName" app/build.gradle.kts
 
       - name: Set whats_new content
-        if: ${{ github.event.inputs.build_mode == 'minor' || github.event.inputs.build_mode == 'major' }}
+        if: ${{ github.event.inputs.build_mode == 'minor' || github.event.inputs.build_mode == 'major' || github.event.inputs.build_mode == 'patch' }}
         id: whats_new
         env:
           WHATSNEW_RAW: ${{ github.event.inputs.whats_new }}
@@ -231,11 +234,11 @@ jobs:
           echo "EOF" >> $GITHUB_OUTPUT
 
       - name: Build Release APKs (per-ABI)
-        if: ${{ github.event.inputs.build_mode == 'minor' || github.event.inputs.build_mode == 'major' }}
+        if: ${{ github.event.inputs.build_mode == 'minor' || github.event.inputs.build_mode == 'major' || github.event.inputs.build_mode == 'patch' }}
         run: ./gradlew assembleRelease --no-daemon
 
       - name: Build ARM universal APK (release)
-        if: ${{ github.event.inputs.build_mode == 'minor' || github.event.inputs.build_mode == 'major' }}
+        if: ${{ github.event.inputs.build_mode == 'minor' || github.event.inputs.build_mode == 'major' || github.event.inputs.build_mode == 'patch' }}
         run: |
           mkdir -p dist
           cp app/build/outputs/apk/release/*.apk dist/
@@ -244,11 +247,11 @@ jobs:
           ls -lh dist/
 
       - name: List APKs (minor/major)
-        if: ${{ github.event.inputs.build_mode == 'minor' || github.event.inputs.build_mode == 'major' }}
+        if: ${{ github.event.inputs.build_mode == 'minor' || github.event.inputs.build_mode == 'major' || github.event.inputs.build_mode == 'patch' }}
         run: ls -lh dist/*.apk
 
       - name: Upload APK as Artifact (minor/major)
-        if: ${{ github.event.inputs.build_mode == 'minor' || github.event.inputs.build_mode == 'major' }}
+        if: ${{ github.event.inputs.build_mode == 'minor' || github.event.inputs.build_mode == 'major' || github.event.inputs.build_mode == 'patch' }}
         uses: actions/upload-artifact@v4
         with:
           name: blazemovies-apk
@@ -256,7 +259,7 @@ jobs:
           retention-days: 30
 
       - name: Upload APK to tempserv (minor/major)
-        if: ${{ github.event.inputs.build_mode == 'minor' || github.event.inputs.build_mode == 'major' }}
+        if: ${{ github.event.inputs.build_mode == 'minor' || github.event.inputs.build_mode == 'major' || github.event.inputs.build_mode == 'patch' }}
         run: |
           for APK_PATH in $(find dist -name "*.apk" | sort); do
             APK_NAME=$(basename "$APK_PATH")
@@ -282,7 +285,7 @@ jobs:
           done
 
       - name: Get git SHA
-        if: ${{ github.event.inputs.build_mode == 'minor' || github.event.inputs.build_mode == 'major' }}
+        if: ${{ github.event.inputs.build_mode == 'minor' || github.event.inputs.build_mode == 'major' || github.event.inputs.build_mode == 'patch' }}
         id: sha
         run: |
           SHA=$(git rev-parse HEAD)
@@ -290,7 +293,7 @@ jobs:
           echo "SHA: $SHA"
 
       - name: Generate release.json
-        if: ${{ github.event.inputs.build_mode == 'minor' || github.event.inputs.build_mode == 'major' }}
+        if: ${{ github.event.inputs.build_mode == 'minor' || github.event.inputs.build_mode == 'major' || github.event.inputs.build_mode == 'patch' }}
         run: |
           NEW_VERSION="${{ steps.new_version.outputs.new_version }}"
           NEW_CODE="${{ steps.new_version.outputs.new_code }}"
@@ -313,7 +316,7 @@ jobs:
           "
 
       - name: Create GitHub Release
-        if: ${{ github.event.inputs.build_mode == 'minor' || github.event.inputs.build_mode == 'major' }}
+        if: ${{ github.event.inputs.build_mode == 'minor' || github.event.inputs.build_mode == 'major' || github.event.inputs.build_mode == 'patch' }}
         run: |
           NEW_VERSION="${{ steps.new_version.outputs.new_version }}"
           TAG="v$NEW_VERSION"
